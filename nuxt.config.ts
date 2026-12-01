@@ -81,6 +81,7 @@ export default defineNuxtConfig({
 
   i18n: {
     baseUrl: i18nBaseUrl,
+    vueI18n: '../i18n.config.ts',
     locales: [
       {
         code: 'zh-TW',
