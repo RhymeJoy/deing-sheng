@@ -37,6 +37,7 @@
     "fax": "传真",
     "faxnumber": "04-25338192",
     "faxDesc": "需求文件可通过传真发送",
+    "email": "电子邮箱",
     "emailDesc": "我们会尽快回复"
   },
   "about": {

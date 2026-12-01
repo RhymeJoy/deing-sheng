@@ -37,6 +37,7 @@
     "fax": "Fax",
     "faxnumber": "+886-4-25338192",
     "faxDesc": "Requirement documents can be faxed",
+    "email": "Email",
     "emailDesc": "We will reply as soon as possible"
   },
   "about": {

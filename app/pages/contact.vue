@@ -4,7 +4,7 @@ import { useI18n } from 'vue-i18n'
 
 const { t } = useI18n()
 
-const companyEmail = 'ds0978088119@gmail.com'
+const companyEmail = t('common.contactEmail')
 
 const mapUrl =
   'https://www.google.com/maps/search/?api=1&query=%E5%8F%B0%E4%B8%AD%E5%B8%82%E8%B1%90%E5%8E%9F%E5%8D%80%E7%A4%BE%E7%9A%AE%E8%B7%AF293%E5%B7%B733%E8%99%9F'

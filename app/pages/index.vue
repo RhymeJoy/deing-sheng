@@ -206,7 +206,7 @@ const publicAsset = usePublicAsset()
 
                 <li>
                   <p>
-                    Email：ds0978088119@gmail.com
+                    {{ t('home.email') }}：{{ t('common.contactEmail') }}
                   </p>
 
                   <span>

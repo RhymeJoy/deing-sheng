@@ -8,6 +8,9 @@
   "company": {
     "name": "鼎陞企業"
   },
+  "common": {
+    "contactEmail": "ds0978088119{'@'}gmail.com"
+  },
   "home": {
     "banner": "專業材料供應與技術服務，提供穩定、可靠的產業解決方案。",
     "contact": "聯絡我們",
@@ -37,6 +40,7 @@
     "fax": "傳真",
     "faxnumber": "04-25338192",
     "faxDesc": "可傳送需求資料",
+    "email": "電子信箱",
     "emailDesc": "我們將盡快回覆您"
   },
   "about": {
