@@ -3,7 +3,7 @@ import { onMounted, onBeforeUnmount, ref, nextTick, watch, computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import L from 'leaflet'
 import 'leaflet/dist/leaflet.css'
-import { usePublicAsset } from '#imports'
+import { usePublicAsset, useRuntimeConfig } from '#imports'
 
 const { t, tm, rt, locale } = useI18n()
 const runtimeConfig = useRuntimeConfig()
@@ -33,7 +33,6 @@ let items = []
 let resizeHandler = null
 let themeObserver = null
 let themeChangeHandler = null
-let svgEl = null
 let svgElements = []
 let isZooming = false
 let mapReady = false
@@ -361,10 +360,6 @@ async function addSvgWorldMap(bounds) {
     })
 
     svgElements.push(svg)
-
-    if (offset === 0) {
-      svgEl = svg
-    }
 
     const overlayBounds = [
       [bounds[0][0], bounds[0][1] + offset],
@@ -775,7 +770,6 @@ onBeforeUnmount(() => {
   }
 
   mapScaleLineEl = null
-  svgEl = null
   svgElements = []
   items = []
   isZooming = false
