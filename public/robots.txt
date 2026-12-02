@@ -1,4 +1,4 @@
-User-agent: *
+﻿User-agent: *
 Allow: /
 
-Sitemap: https://rhymejoy.github.io/deing-sheng/sitemap_index.xml
+Sitemap: https://rhymejoy.github.io/deing-sheng/sitemap.xml

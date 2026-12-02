@@ -135,7 +135,7 @@ const publicAsset = usePublicAsset()
               </header>
 
               <div class="feature-image">
-                <img :src="publicAsset('/img/pic05.jpg')" alt="" />
+                <img :src="publicAsset('/LOGO.avif')" alt="" />
               </div>
 
               <p>

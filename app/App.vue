@@ -8,10 +8,6 @@ import { usePageSeo } from '~/composables/usePageSeo'
 const { locale } = useI18n()
 const route = useRoute()
 
-function htmlLocale(locale: string) {
-  return locale === 'zh-TW' ? 'zh-TW' : locale === 'zh-CN' ? 'zh-CN' : 'en'
-}
-
 usePageSeo()
 
 function scrollToTopBeforeEnter() {

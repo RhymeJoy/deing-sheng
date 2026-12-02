@@ -22,10 +22,6 @@ const { t, locale } = useI18n()
 const route = useRoute()
 const localePath = useLocalePath()
 
-function htmlLocale(locale: string) {
-  return locale === 'zh-TW' ? 'zh-TW' : locale === 'zh-CN' ? 'zh-CN' : 'en'
-}
-
 defineOptions({
   name: 'SiteNavbar',
 })

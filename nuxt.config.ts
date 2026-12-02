@@ -73,6 +73,35 @@ export default defineNuxtConfig({
 
   modules: ['@nuxtjs/i18n', '@nuxtjs/sitemap'],
 
+  hooks: {
+    'vite:extendConfig'(config) {
+      const viteConfig = config as unknown as {
+        css?: { devSourcemap?: boolean }
+        dev?: {
+          sourcemap?: boolean | { js?: boolean; css?: boolean }
+        }
+      }
+      const cssConfig = viteConfig.css
+
+      if (cssConfig?.devSourcemap === undefined) return
+
+      const currentSourcemap = viteConfig.dev?.sourcemap
+      const sourcemap =
+        currentSourcemap && typeof currentSourcemap === 'object'
+          ? currentSourcemap
+          : { js: currentSourcemap === true }
+
+      viteConfig.dev = {
+        ...viteConfig.dev,
+        sourcemap: {
+          ...sourcemap,
+          css: cssConfig.devSourcemap,
+        },
+      }
+      delete cssConfig.devSourcemap
+    },
+  },
+
   nitro: {
     prerender: {
       autoSubfolderIndex: false,
