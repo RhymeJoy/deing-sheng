@@ -43,7 +43,6 @@
   "about": {
     "title": "About Us",
     "company": "Deing Sheng Enterprise Co., Ltd.",
-    "founded": "Founded in 2006",
     "content": [
       "Deing Sheng Enterprise Co., Ltd. was founded in 2006. The company focuses on refrigeration equipment, refrigeration materials, and system integration services, providing efficient, stable, and environmentally conscious cooling solutions for commercial and industrial environments.",
       "In its early years, Deing Sheng Enterprise primarily focused on the distribution of thermal insulation and cold insulation materials, providing stable and high-quality foundational materials for the refrigeration industry. Through cooperation with multiple upstream suppliers, the company gradually developed a deeper understanding of refrigeration material properties and application technologies while building a strong market foundation and customer trust.",
@@ -74,6 +73,12 @@
     "philosophyContent": "We uphold the philosophy of “Survival through quality, development through innovation,” and follow the service principle of “Quality First, Customer Foremost.”",
     "companyLocationTitle": "Company Location",
     "servinglocations": "Current Service Locations",
+    "mapTouchHint": "Use two fingers to move",
+    "metrics": {
+      "locations": "Service locations",
+      "milestones": "Milestones",
+      "regions": "Service regions"
+    },
     "hqTitle": "Headquarters",
     "hqAddress": "No. 33, Ln. 293, Shepi Rd., Fengyuan Dist., Taichung City, Taiwan",
     "hqTel": "TEL: +886-4-25338157",

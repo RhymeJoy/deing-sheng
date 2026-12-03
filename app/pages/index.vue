@@ -1,17 +1,236 @@
 <script setup lang="ts">
+import { onBeforeUnmount, onMounted } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useLocalePath, usePublicAsset } from '#imports'
 
 const { t } = useI18n()
 const localePath = useLocalePath()
 const publicAsset = usePublicAsset()
+
+let revealObserver: IntersectionObserver | null = null
+let parallaxHandler: (() => void) | null = null
+let parallaxTicking = false
+let orbAnimationFrame: number | null = null
+
+type OrbState = {
+  element: HTMLElement
+  x: number
+  y: number
+  vx: number
+  vy: number
+  radius: number
+}
+
+function updateHeroParallax() {
+  const heroVisual = document.querySelector<HTMLElement>('#banner .container > .row > div:last-child')
+  if (!heroVisual) return
+
+  const rect = heroVisual.getBoundingClientRect()
+  const distance = window.innerHeight / 2 - (rect.top + rect.height / 2)
+  const offset = Math.max(-18, Math.min(18, distance * 0.035))
+  heroVisual.style.setProperty('--hero-parallax-y', `${offset}px`)
+}
+
+function resolveOrbCollision(first: OrbState, second: OrbState) {
+  first.radius = first.element.offsetWidth / 2
+  second.radius = second.element.offsetWidth / 2
+
+  const dx = second.x + second.radius - (first.x + first.radius)
+  const dy = second.y + second.radius - (first.y + first.radius)
+  const distance = Math.hypot(dx, dy) || 0.001
+  const minimumDistance = first.radius + second.radius
+
+  if (distance >= minimumDistance) return
+
+  const normalX = dx / distance
+  const normalY = dy / distance
+  const overlap = minimumDistance - distance
+
+  first.x -= normalX * overlap / 2
+  first.y -= normalY * overlap / 2
+  second.x += normalX * overlap / 2
+  second.y += normalY * overlap / 2
+
+  const relativeVelocity = (second.vx - first.vx) * normalX + (second.vy - first.vy) * normalY
+  if (relativeVelocity >= 0) return
+
+  const impulse = -relativeVelocity
+  first.vx -= impulse * normalX
+  first.vy -= impulse * normalY
+  second.vx += impulse * normalX
+  second.vy += impulse * normalY
+}
+
+function startOrbPhysics() {
+  if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
+
+  const banner = document.querySelector<HTMLElement>('#banner')
+  const orbElements = banner ? Array.from(banner.querySelectorAll<HTMLElement>('.hero-orb')) : []
+  if (!banner || orbElements.length === 0) return
+
+  const randomBetween = (minimum: number, maximum: number) => minimum + Math.random() * (maximum - minimum)
+  const states: OrbState[] = []
+  const minimumGap = 8
+
+  const isAvailable = (x: number, y: number, radius: number) => states.every((state) => {
+    const distance = Math.hypot(
+      x + radius - (state.x + state.radius),
+      y + radius - (state.y + state.radius),
+    )
+
+    return distance >= radius + state.radius + minimumGap
+  })
+
+  const findFallbackPosition = (width: number, height: number, radius: number) => {
+    const maxX = Math.max(0, banner.clientWidth - width)
+    const maxY = Math.max(0, banner.clientHeight - height)
+
+    for (let y = 0; y <= maxY; y += 12) {
+      for (let x = 0; x <= maxX; x += 12) {
+        if (isAvailable(x, y, radius)) return { x, y }
+      }
+    }
+
+    return { x: 0, y: 0 }
+  }
+
+  orbElements.forEach((element) => {
+    const radius = element.offsetWidth / 2
+    const maxX = Math.max(0, banner.clientWidth - element.offsetWidth)
+    const maxY = Math.max(0, banner.clientHeight - element.offsetHeight)
+    let position: { x: number; y: number } | null = null
+
+    for (let attempt = 0; attempt < 240 && !position; attempt += 1) {
+      const x = randomBetween(0, maxX)
+      const y = randomBetween(0, maxY)
+      if (isAvailable(x, y, radius)) position = { x, y }
+    }
+
+    position ??= findFallbackPosition(element.offsetWidth, element.offsetHeight, radius)
+
+    const angle = randomBetween(0, Math.PI * 2)
+    const speed = randomBetween(120, 190)
+    states.push({
+      element,
+      radius,
+      x: position.x,
+      y: position.y,
+      vx: Math.cos(angle) * speed,
+      vy: Math.sin(angle) * speed,
+    })
+  })
+  let previousTime = performance.now()
+
+  const move = (time: number) => {
+    const deltaTime = Math.min((time - previousTime) / 1000, 0.032)
+    previousTime = time
+
+    states.forEach((state) => {
+      state.radius = state.element.offsetWidth / 2
+      const maxX = Math.max(0, banner.clientWidth - state.element.offsetWidth)
+      const maxY = Math.max(0, banner.clientHeight - state.element.offsetHeight)
+
+      state.x += state.vx * deltaTime
+      state.y += state.vy * deltaTime
+
+      if (state.x <= 0) {
+        state.x = 0
+        state.vx = Math.abs(state.vx)
+      } else if (state.x >= maxX) {
+        state.x = maxX
+        state.vx = -Math.abs(state.vx)
+      }
+
+      if (state.y <= 0) {
+        state.y = 0
+        state.vy = Math.abs(state.vy)
+      } else if (state.y >= maxY) {
+        state.y = maxY
+        state.vy = -Math.abs(state.vy)
+      }
+    })
+
+    for (let firstIndex = 0; firstIndex < states.length; firstIndex += 1) {
+      for (let secondIndex = firstIndex + 1; secondIndex < states.length; secondIndex += 1) {
+        resolveOrbCollision(states[firstIndex], states[secondIndex])
+      }
+    }
+
+    states.forEach((state) => {
+      state.element.style.transform = `translate3d(${state.x}px, ${state.y}px, 0)`
+    })
+
+    orbAnimationFrame = requestAnimationFrame(move)
+  }
+
+  states.forEach((state) => {
+    state.element.style.left = '0'
+    state.element.style.top = '0'
+  })
+  orbAnimationFrame = requestAnimationFrame(move)
+}
+
+onMounted(() => {
+  document.documentElement.classList.add('motion-ready')
+  const revealItems = document.querySelectorAll<HTMLElement>('#features section, #content .content-panels > [class*="col-"] > section')
+
+  if ('IntersectionObserver' in window) {
+    revealObserver = new IntersectionObserver((entries) => {
+      entries.forEach((entry) => {
+        if (!entry.isIntersecting) return
+        entry.target.classList.add('is-visible')
+        revealObserver?.unobserve(entry.target)
+      })
+    }, {
+      threshold: 0.14,
+      rootMargin: '0px 0px -8% 0px',
+    })
+
+    revealItems.forEach((item) => revealObserver?.observe(item))
+  } else {
+    revealItems.forEach((item) => item.classList.add('is-visible'))
+  }
+
+  updateHeroParallax()
+  startOrbPhysics()
+  parallaxHandler = () => {
+    if (parallaxTicking) return
+    parallaxTicking = true
+
+    requestAnimationFrame(() => {
+      updateHeroParallax()
+      parallaxTicking = false
+    })
+  }
+  window.addEventListener('scroll', parallaxHandler, { passive: true })
+})
+
+onBeforeUnmount(() => {
+  if (orbAnimationFrame !== null) {
+    cancelAnimationFrame(orbAnimationFrame)
+    orbAnimationFrame = null
+  }
+
+  revealObserver?.disconnect()
+  revealObserver = null
+
+  if (parallaxHandler) {
+    window.removeEventListener('scroll', parallaxHandler)
+    parallaxHandler = null
+  }
+})
 </script>
 
 <template>
-  <main>
+<main class="home-page">
 
     <!-- Banner -->
-    <section id="banner">
+  <section id="banner" class="hero-section">
+    <span class="hero-orb hero-orb-one" aria-hidden="true"></span>
+    <span class="hero-orb hero-orb-two" aria-hidden="true"></span>
+    <span class="hero-orb hero-orb-three" aria-hidden="true"></span>
+    <div class="hero-grid-lines" aria-hidden="true"></div>
+    <span class="hero-ambient-glow" aria-hidden="true"></span>
       <div class="container">
         <div class="row">
 
@@ -36,7 +255,7 @@ const publicAsset = usePublicAsset()
     </section>
 
     <!-- Features -->
-    <section id="features">
+  <section id="features" class="home-features">
       <div class="container">
         <div class="row">
 
