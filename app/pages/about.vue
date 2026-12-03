@@ -13,19 +13,127 @@ const mapEl = ref(null)
 const showMapTouchHint = ref(true)
 const isTouchDevice = ref(false)
 
-const mapTouchHintText = computed(() =>
-  locale.value === 'en'
-    ? 'Use two fingers to move'
-    : locale.value === 'zh-CN'
-      ? '用双指移动地图'
-      : '用兩指操作地圖',
-)
+const mapTouchHintText = computed(() => t('about.mapTouchHint'))
 
 type I18nMessage = Parameters<typeof rt>[0]
 
 const aboutContent = computed(() => tm('about.content') as I18nMessage[])
 const devhistoryContent = computed(() => tm('about.devhistoryContent') as I18nMessage[])
 const deploymentDate = computed(() => runtimeConfig.public.deployDate || '')
+
+let counterObserver: IntersectionObserver | null = null
+let counterDelayTimers: number[] = []
+let historyObserver: IntersectionObserver | null = null
+let headingObserver: IntersectionObserver | null = null
+let mapObserver: IntersectionObserver | null = null
+
+function animateAboutCounter(element: HTMLElement) {
+  const target = Number(element.dataset.count ?? 0)
+  const duration = 1900
+  const startedAt = performance.now()
+
+  const update = (time: number) => {
+    const progress = Math.min((time - startedAt) / duration, 1)
+    const easedProgress = 1 - Math.pow(1 - progress, 3)
+    element.textContent = String(Math.round(target * easedProgress))
+
+    if (progress < 1) requestAnimationFrame(update)
+  }
+
+  requestAnimationFrame(update)
+}
+
+function scheduleAboutCounter(element: HTMLElement) {
+  const timer = window.setTimeout(() => {
+    animateAboutCounter(element)
+    counterDelayTimers = counterDelayTimers.filter((id) => id !== timer)
+  }, 100)
+
+  counterDelayTimers.push(timer)
+}
+
+onMounted(() => {
+  const counters = document.querySelectorAll<HTMLElement>('.about-counter')
+  if (!counters.length) return
+
+  const reveal = (element: Element) => {
+    scheduleAboutCounter(element as HTMLElement)
+    counterObserver?.unobserve(element)
+  }
+
+  if ('IntersectionObserver' in window) {
+    counterObserver = new IntersectionObserver((entries) => {
+      entries.forEach((entry) => {
+        if (entry.isIntersecting) reveal(entry.target)
+      })
+    }, { threshold: 0.4 })
+    counters.forEach((counter) => counterObserver?.observe(counter))
+  } else {
+    counters.forEach((counter) => scheduleAboutCounter(counter))
+  }
+
+  const historyTrack = document.querySelector<HTMLElement>('.history-timeline-track')
+  const historySection = historyTrack?.closest<HTMLElement>('.about-block')
+
+  if (historySection && 'IntersectionObserver' in window) {
+    historyObserver = new IntersectionObserver((entries) => {
+      entries.forEach((entry) => {
+        if (!entry.isIntersecting) return
+        historySection.classList.add('history-is-visible')
+        historyObserver?.unobserve(entry.target)
+      })
+    }, { threshold: 0.16 })
+    historyObserver.observe(historySection)
+  } else {
+    historySection?.classList.add('history-is-visible')
+  }
+
+  const motionHeadings = document.querySelectorAll<HTMLElement>(
+    '.about-motion-page > header h1, .about-motion-page > header h2, .about-motion-page .about-block > h2',
+  )
+  const revealHeading = (element: Element) => {
+    element.classList.add('heading-is-visible')
+    headingObserver?.unobserve(element)
+  }
+
+  if ('IntersectionObserver' in window) {
+    headingObserver = new IntersectionObserver((entries) => {
+      entries.forEach((entry) => {
+        if (entry.isIntersecting) revealHeading(entry.target)
+      })
+    }, { threshold: 0.2 })
+    motionHeadings.forEach((heading) => headingObserver?.observe(heading))
+  } else {
+    motionHeadings.forEach((heading) => revealHeading(heading))
+  }
+
+  const mapPanel = document.querySelector<HTMLElement>('.about-motion-page .map-wrap')
+  if (mapPanel && 'IntersectionObserver' in window) {
+    mapObserver = new IntersectionObserver((entries) => {
+      entries.forEach((entry) => {
+        if (!entry.isIntersecting) return
+        mapPanel.classList.add('map-is-visible')
+        mapObserver?.unobserve(entry.target)
+      })
+    }, { threshold: 0.18 })
+    mapObserver.observe(mapPanel)
+  } else {
+    mapPanel?.classList.add('map-is-visible')
+  }
+})
+
+onBeforeUnmount(() => {
+  counterObserver?.disconnect()
+  counterObserver = null
+  counterDelayTimers.forEach((timer) => window.clearTimeout(timer))
+  counterDelayTimers = []
+  historyObserver?.disconnect()
+  historyObserver = null
+  headingObserver?.disconnect()
+  headingObserver = null
+  mapObserver?.disconnect()
+  mapObserver = null
+})
 
 let map = null
 let rafId = null
@@ -781,24 +889,22 @@ onBeforeUnmount(() => {
     <div class="container">
       <div class="row">
         <div class="col-12">
-          <section class="about-page">
-            <header>
+          <section class="about-page about-motion-page">
+            <header class="about-intro">
               <h1>{{ t('about.title') }}</h1>
               <h2>{{ t('about.company') }}</h2>
-              <h3>{{ t('about.founded') }}</h3>
+              <div class="about-intro-copy" style="line-height: 1.25">
+                <template
+                  v-for="(text, i) in aboutContent"
+                  :key="`content-${i}`"
+                >
+                  {{ rt(text) }}
+
+                  <br v-if="i !== aboutContent.length - 1" />
+                  <br v-if="i !== aboutContent.length - 1" />
+                </template>
+              </div>
             </header>
-
-            <div style="line-height: 1.25">
-              <template
-                v-for="(text, i) in aboutContent"
-                :key="`content-${i}`"
-              >
-                {{ rt(text) }}
-
-                <br v-if="i !== aboutContent.length - 1" />
-                <br v-if="i !== aboutContent.length - 1" />
-              </template>
-            </div>
 
             <div class="about-block">
               <h2>{{ t('about.philosophyTitle') }}</h2>
@@ -845,9 +951,14 @@ onBeforeUnmount(() => {
                 {{ t('about.devhistory') }}
               </h2>
 
+              <div class="history-timeline-track" aria-hidden="true">
+                <span class="history-timeline-fill"></span>
+              </div>
+
               <div
                 v-for="(item, i) in devhistoryContent"
                 :key="`history-${i}`"
+                :style="{ animationDelay: `${i * 0.07}s` }"
                 class="history-item"
               >
                 <span>
@@ -860,6 +971,21 @@ onBeforeUnmount(() => {
                 >
                   {{ t('about.updatedAt') }} {{ deploymentDate }}
                 </span>
+              </div>
+            </div>
+
+            <div class="about-metric-strip" aria-label="Company overview">
+              <div class="about-metric">
+                <strong class="about-counter" data-count="2">0</strong>
+                <span>{{ t('about.metrics.locations') }}</span>
+              </div>
+              <div class="about-metric">
+                <strong class="about-counter" :data-count="devhistoryContent.length">0</strong>
+                <span>{{ t('about.metrics.milestones') }}</span>
+              </div>
+              <div class="about-metric">
+                <strong class="about-counter" :data-count="regions.length">0</strong>
+                <span>{{ t('about.metrics.regions') }}</span>
               </div>
             </div>
 

@@ -1137,3 +1137,115 @@ img {
   box-shadow:
     0 22px 45px rgba(200,30,30,.35);
 }
+/* Site-wide motion pass */
+:root {
+  --motion-ease: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+#header {
+  transition: background-color 0.35s ease, box-shadow 0.35s ease, transform 0.45s var(--motion-ease) !important;
+}
+
+#header:not(.nav-hidden) {
+  animation: nav-drop-in 0.7s var(--motion-ease) both;
+}
+
+#header h1 {
+  transition: transform 0.35s var(--motion-ease), letter-spacing 0.35s ease;
+}
+
+#header h1:hover {
+  transform: translateX(3px);
+  letter-spacing: 0.04em;
+}
+
+#header nav a,
+#header button,
+#mobileHamburger {
+  transition: color 0.25s ease, background-color 0.25s ease, transform 0.25s var(--motion-ease), box-shadow 0.25s ease;
+}
+
+#header nav a:hover {
+  transform: translateY(-2px);
+}
+
+#mobileHamburger:hover {
+  transform: rotate(-4deg) scale(1.05);
+}
+
+#navPanel a,
+#navPanel button {
+  transition: transform 0.35s var(--motion-ease), background-color 0.35s ease, color 0.35s ease;
+}
+
+#navPanel a:hover,
+#navPanel button:hover {
+  transform: translateX(6px);
+}
+
+body.navPanel-visible #navPanel a,
+body.navPanel-visible #navPanel button {
+  animation: mobile-link-in 0.45s var(--motion-ease) both;
+}
+
+body.navPanel-visible #navPanel a:nth-child(2),
+body.navPanel-visible #navPanel button:nth-child(2) { animation-delay: 0.05s; }
+body.navPanel-visible #navPanel a:nth-child(3),
+body.navPanel-visible #navPanel button:nth-child(3) { animation-delay: 0.1s; }
+body.navPanel-visible #navPanel a:nth-child(4),
+body.navPanel-visible #navPanel button:nth-child(4) { animation-delay: 0.15s; }
+
+main .feature-image,
+main .bordered-feature-image {
+  transition: box-shadow 0.45s var(--motion-ease), transform 0.45s var(--motion-ease);
+}
+
+main .feature-image:hover,
+main .bordered-feature-image:hover {
+  transform: translateY(-4px);
+  box-shadow: 0 1rem 2rem rgba(15, 23, 42, 0.16);
+}
+
+main .feature-image img,
+main .bordered-feature-image img {
+  transition: transform 0.7s var(--motion-ease), filter 0.7s var(--motion-ease);
+}
+
+main .feature-image:hover img,
+main .bordered-feature-image:hover img {
+  transform: scale(1.04);
+  filter: saturate(1.05);
+}
+
+@keyframes nav-drop-in {
+  from { opacity: 0; transform: translateY(-14px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes mobile-link-in {
+  from { opacity: 0; transform: translateX(-18px); }
+  to { opacity: 1; transform: translateX(0); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #header:not(.nav-hidden),
+  body.navPanel-visible #navPanel a,
+  body.navPanel-visible #navPanel button {
+    animation: none !important;
+  }
+
+  #header,
+  #header h1,
+  #header nav a,
+  #header button,
+  #mobileHamburger,
+  #navPanel a,
+  #navPanel button,
+  main .feature-image,
+  main .bordered-feature-image,
+  main .feature-image img,
+  main .bordered-feature-image img {
+    transition: none !important;
+    transform: none !important;
+  }
+}
