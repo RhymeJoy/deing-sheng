@@ -11,7 +11,7 @@ const publicAsset = usePublicAsset()
 
 const mapEl = ref(null)
 const showMapTouchHint = ref(true)
-const isTouchDevice = ref(false)
+const requiresTwoFingerMapGesture = ref(false)
 
 const mapTouchHintText = computed(() => t('about.mapTouchHint'))
 
@@ -21,15 +21,29 @@ const aboutContent = computed(() => tm('about.content') as I18nMessage[])
 const devhistoryContent = computed(() => tm('about.devhistoryContent') as I18nMessage[])
 const deploymentDate = computed(() => runtimeConfig.public.deployDate || '')
 
-let counterObserver: IntersectionObserver | null = null
 let counterDelayTimers: number[] = []
+let counterStartFallbackTimer: number | null = null
+let countersStarted = false
+let historyRevealTimer: number | null = null
+let metricsRevealTimer: number | null = null
+let metricsObserver: IntersectionObserver | null = null
+let metricsIsVisible = false
+let historyCounterReached = false
 let historyObserver: IntersectionObserver | null = null
+let historyCounterTrigger: HTMLElement | null = null
+let historyCounterTriggerHandler: ((event: AnimationEvent) => void) | null = null
 let headingObserver: IntersectionObserver | null = null
 let mapObserver: IntersectionObserver | null = null
 
+// 1-based position from the end of the history list: 3 means the third-last milestone.
+const STATS_TRIGGER_MILESTONE_INDEX = 3
+const HISTORY_ITEM_STAGGER_MS = 70
+const HISTORY_ITEM_ANIMATION_MS = 600
+const VIEWPORT_REVEAL_DELAY_MS = 200
+
 function animateAboutCounter(element: HTMLElement) {
   const target = Number(element.dataset.count ?? 0)
-  const duration = 1900
+  const duration = 1400
   const startedAt = performance.now()
 
   const update = (time: number) => {
@@ -52,40 +66,161 @@ function scheduleAboutCounter(element: HTMLElement) {
   counterDelayTimers.push(timer)
 }
 
+function startAboutCounters() {
+  if (countersStarted) return
+
+  countersStarted = true
+
+  document.querySelectorAll<HTMLElement>('.about-counter').forEach((counter) => {
+    scheduleAboutCounter(counter)
+  })
+}
+
+function tryStartAboutCounters() {
+  if (!historyCounterReached || !metricsIsVisible) return
+
+  startAboutCounters()
+}
+
+function scheduleCounterFallback(historySection: HTMLElement) {
+  if (counterStartFallbackTimer !== null || countersStarted) return
+
+  const historyItems = historySection.querySelectorAll<HTMLElement>('.history-item')
+  const triggerIndex = Math.max(
+    0,
+    historyItems.length - STATS_TRIGGER_MILESTONE_INDEX,
+  )
+  const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  const delay = prefersReducedMotion
+    ? 0
+    : triggerIndex * HISTORY_ITEM_STAGGER_MS + HISTORY_ITEM_ANIMATION_MS + 50
+
+  counterStartFallbackTimer = window.setTimeout(() => {
+    counterStartFallbackTimer = null
+    historyCounterReached = true
+    tryStartAboutCounters()
+  }, delay)
+}
+
 onMounted(() => {
-  const counters = document.querySelectorAll<HTMLElement>('.about-counter')
-  if (!counters.length) return
-
-  const reveal = (element: Element) => {
-    scheduleAboutCounter(element as HTMLElement)
-    counterObserver?.unobserve(element)
-  }
-
-  if ('IntersectionObserver' in window) {
-    counterObserver = new IntersectionObserver((entries) => {
-      entries.forEach((entry) => {
-        if (entry.isIntersecting) reveal(entry.target)
-      })
-    }, { threshold: 0.4 })
-    counters.forEach((counter) => counterObserver?.observe(counter))
-  } else {
-    counters.forEach((counter) => scheduleAboutCounter(counter))
-  }
+  const aboutMotionPage = document.querySelector<HTMLElement>('.about-motion-page')
+  aboutMotionPage?.classList.add('motion-observer-ready')
 
   const historyTrack = document.querySelector<HTMLElement>('.history-timeline-track')
   const historySection = historyTrack?.closest<HTMLElement>('.about-block')
+  historyCounterTrigger = historySection?.querySelector<HTMLElement>(
+    '[data-history-counter-trigger="true"]',
+  ) ?? null
+
+  if (historyCounterTrigger) {
+    historyCounterTriggerHandler = (event) => {
+      if (event.animationName !== 'history-item-in') return
+
+      if (counterStartFallbackTimer !== null) {
+        window.clearTimeout(counterStartFallbackTimer)
+        counterStartFallbackTimer = null
+      }
+
+      historyCounterReached = true
+      tryStartAboutCounters()
+    }
+
+    historyCounterTrigger.addEventListener('animationstart', historyCounterTriggerHandler)
+  }
+
+  let historyIsInViewport = false
+
+  const revealHistory = () => {
+    if (!historySection) return
+
+    historySection.classList.add('history-is-visible')
+    scheduleCounterFallback(historySection)
+  }
+
+  const scheduleHistoryReveal = () => {
+    if (!historySection || historySection.classList.contains('history-is-visible')) return
+    if (historyRevealTimer !== null) return
+
+    historyRevealTimer = window.setTimeout(() => {
+      historyRevealTimer = null
+
+      if (historyIsInViewport) {
+        revealHistory()
+        historyObserver?.unobserve(historySection)
+      }
+    }, VIEWPORT_REVEAL_DELAY_MS)
+  }
 
   if (historySection && 'IntersectionObserver' in window) {
     historyObserver = new IntersectionObserver((entries) => {
       entries.forEach((entry) => {
-        if (!entry.isIntersecting) return
-        historySection.classList.add('history-is-visible')
-        historyObserver?.unobserve(entry.target)
+        historyIsInViewport = entry.isIntersecting
+
+        if (!entry.isIntersecting) {
+          if (historyRevealTimer !== null) {
+            window.clearTimeout(historyRevealTimer)
+            historyRevealTimer = null
+          }
+
+          return
+        }
+
+        scheduleHistoryReveal()
       })
     }, { threshold: 0.16 })
     historyObserver.observe(historySection)
   } else {
-    historySection?.classList.add('history-is-visible')
+    historyIsInViewport = true
+    scheduleHistoryReveal()
+  }
+
+  const metricsStrip = document.querySelector<HTMLElement>('.about-metric-strip')
+  let metricsIsInViewport = false
+
+  const revealMetrics = () => {
+    if (!metricsStrip) return
+
+    metricsStrip.classList.add('stats-is-visible')
+    metricsIsVisible = true
+    tryStartAboutCounters()
+  }
+
+  const scheduleMetricsReveal = () => {
+    if (!metricsStrip || countersStarted) return
+    if (metricsRevealTimer !== null) return
+
+    metricsRevealTimer = window.setTimeout(() => {
+      metricsRevealTimer = null
+
+      if (metricsIsInViewport) {
+        revealMetrics()
+      }
+    }, VIEWPORT_REVEAL_DELAY_MS)
+  }
+
+  if (metricsStrip && 'IntersectionObserver' in window) {
+    metricsObserver = new IntersectionObserver((entries) => {
+      entries.forEach((entry) => {
+        metricsIsInViewport = entry.isIntersecting
+
+        if (!entry.isIntersecting) {
+          metricsIsVisible = false
+
+          if (metricsRevealTimer !== null) {
+            window.clearTimeout(metricsRevealTimer)
+            metricsRevealTimer = null
+          }
+
+          return
+        }
+
+        scheduleMetricsReveal()
+      })
+    }, { threshold: 0.2 })
+    metricsObserver.observe(metricsStrip)
+  } else if (metricsStrip) {
+    metricsIsInViewport = true
+    scheduleMetricsReveal()
   }
 
   const motionHeadings = document.querySelectorAll<HTMLElement>(
@@ -123,16 +258,43 @@ onMounted(() => {
 })
 
 onBeforeUnmount(() => {
-  counterObserver?.disconnect()
-  counterObserver = null
+  if (historyRevealTimer !== null) {
+    window.clearTimeout(historyRevealTimer)
+    historyRevealTimer = null
+  }
+
+  if (metricsRevealTimer !== null) {
+    window.clearTimeout(metricsRevealTimer)
+    metricsRevealTimer = null
+  }
+
+  if (counterStartFallbackTimer !== null) {
+    window.clearTimeout(counterStartFallbackTimer)
+    counterStartFallbackTimer = null
+  }
+
   counterDelayTimers.forEach((timer) => window.clearTimeout(timer))
   counterDelayTimers = []
+  countersStarted = false
+  metricsIsVisible = false
+  historyCounterReached = false
+
+  if (historyCounterTrigger && historyCounterTriggerHandler) {
+    historyCounterTrigger.removeEventListener('animationstart', historyCounterTriggerHandler)
+  }
+
+  historyCounterTrigger = null
+  historyCounterTriggerHandler = null
   historyObserver?.disconnect()
   historyObserver = null
+  metricsObserver?.disconnect()
+  metricsObserver = null
   headingObserver?.disconnect()
   headingObserver = null
   mapObserver?.disconnect()
   mapObserver = null
+
+  document.querySelector<HTMLElement>('.about-motion-page')?.classList.remove('motion-observer-ready')
 })
 
 let map = null
@@ -224,6 +386,22 @@ const regions = [
 
 function hideMapTouchHint() {
   showMapTouchHint.value = false
+}
+
+function detectTwoFingerMapDevice() {
+  const navigatorWithUserAgentData = navigator as Navigator & {
+    userAgentData?: {
+      mobile?: boolean
+    }
+  }
+  const mobileUserAgent = /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i
+
+  return Boolean(
+    navigatorWithUserAgentData.userAgentData?.mobile ||
+    navigator.maxTouchPoints > 0 ||
+    'ontouchstart' in window ||
+    mobileUserAgent.test(navigator.userAgent),
+  )
 }
 
 function wrapMapHorizontally() {
@@ -484,7 +662,7 @@ function applyTouchMapMode() {
 
   const container = map.getContainer()
 
-  if (isTouchDevice.value) {
+  if (requiresTwoFingerMapGesture.value) {
     map.dragging.disable()
     map.scrollWheelZoom.disable()
     map.doubleClickZoom.disable()
@@ -554,7 +732,7 @@ function setupMapEvents() {
   })
 
   map.on('dragstart', () => {
-    if (!isTouchDevice.value && mapReady) {
+    if (!requiresTwoFingerMapGesture.value && mapReady) {
       hideMapTouchHint()
     }
   })
@@ -603,9 +781,17 @@ function createRegionItems() {
     }).addTo(map)
 
     const marker = L.marker(baseLabelLatLng, {
-      interactive: false,
+      interactive: true,
       icon: createLabelIcon(region.key),
     }).addTo(map)
+
+    marker.on('mouseover', () => {
+      line.getElement()?.classList.add('label-polyline--active')
+    })
+
+    marker.on('mouseout', () => {
+      line.getElement()?.classList.remove('label-polyline--active')
+    })
 
     line.bringToFront()
     point.bringToFront()
@@ -734,11 +920,7 @@ onMounted(async () => {
   showMapTouchHint.value = true
   mapReady = false
 
-  isTouchDevice.value =
-    window.matchMedia('(pointer: coarse)').matches ||
-    'ontouchstart' in window ||
-    navigator.maxTouchPoints > 0 ||
-    window.innerWidth <= 980
+  requiresTwoFingerMapGesture.value = detectTwoFingerMapDevice()
 
   const bounds = [
     [0, 0],
@@ -754,12 +936,12 @@ onMounted(async () => {
     zoomControl: true,
     attributionControl: false,
 
-    dragging: !isTouchDevice.value,
-    scrollWheelZoom: !isTouchDevice.value,
-    doubleClickZoom: !isTouchDevice.value,
+    dragging: !requiresTwoFingerMapGesture.value,
+    scrollWheelZoom: !requiresTwoFingerMapGesture.value,
+    doubleClickZoom: !requiresTwoFingerMapGesture.value,
     touchZoom: true,
-    boxZoom: !isTouchDevice.value,
-    keyboard: !isTouchDevice.value,
+    boxZoom: !requiresTwoFingerMapGesture.value,
+    keyboard: !requiresTwoFingerMapGesture.value,
     tap: false,
 
     maxBoundsViscosity: 0.6,
@@ -806,12 +988,6 @@ onMounted(async () => {
 
   resizeHandler = () => {
     if (!map) return
-
-    isTouchDevice.value =
-      window.matchMedia('(pointer: coarse)').matches ||
-      'ontouchstart' in window ||
-      navigator.maxTouchPoints > 0 ||
-      window.innerWidth <= 980
 
     fitMapToWorld(bounds)
     refreshMapTheme()
@@ -937,7 +1113,10 @@ onBeforeUnmount(() => {
 
               <div class="map-wrap">
                 <Transition name="map-touch-hint">
-                  <div v-if="showMapTouchHint" class="map-touch-hint">
+                  <div
+                    v-if="requiresTwoFingerMapGesture && showMapTouchHint"
+                    class="map-touch-hint"
+                  >
                     {{ mapTouchHintText }}
                   </div>
                 </Transition>
@@ -959,6 +1138,12 @@ onBeforeUnmount(() => {
                 v-for="(item, i) in devhistoryContent"
                 :key="`history-${i}`"
                 :style="{ animationDelay: `${i * 0.07}s` }"
+                :data-history-index="i"
+                :data-history-counter-trigger="
+                  i === Math.max(devhistoryContent.length - STATS_TRIGGER_MILESTONE_INDEX, 0)
+                    ? 'true'
+                    : undefined
+                "
                 class="history-item"
               >
                 <span>

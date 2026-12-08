@@ -11,6 +11,7 @@ import { useI18n } from 'vue-i18n'
 import {
   navigateTo,
   useLocalePath,
+  usePublicAsset,
   useRoute,
 } from '#imports'
 
@@ -21,6 +22,7 @@ type RealTheme = 'light' | 'dark'
 const { t, locale } = useI18n()
 const route = useRoute()
 const localePath = useLocalePath()
+const publicAsset = usePublicAsset()
 
 defineOptions({
   name: 'SiteNavbar',
@@ -297,7 +299,14 @@ onBeforeUnmount(() => {
       <div class="row">
         <div class="col-12">
           <h1 id="logo">
-            {{ t('company.name') }}
+            <NuxtLink :to="withLang('/')" :aria-label="t('company.name')">
+              <img
+                class="brand-logo"
+                :src="publicAsset('/favicon.ico')"
+                alt=""
+              />
+              <span>{{ t('company.name') }}</span>
+            </NuxtLink>
           </h1>
 
           <nav id="nav">
@@ -452,7 +461,12 @@ onBeforeUnmount(() => {
   </button>
 
   <div id="mobileTitle">
-    {{ t('company.name') }}
+    <img
+      class="mobile-brand-logo"
+      :src="publicAsset('/favicon.ico')"
+      alt=""
+    />
+    <span>{{ t('company.name') }}</span>
   </div>
 
   <div id="navPanel">

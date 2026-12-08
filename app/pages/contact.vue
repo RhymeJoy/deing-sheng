@@ -69,6 +69,10 @@ function submitForm() {
 </script>
 
 <template>
+  <div class="contact-atmosphere" aria-hidden="true">
+    <span class="contact-atmosphere__orb contact-atmosphere__orb--one"></span>
+    <span class="contact-atmosphere__orb contact-atmosphere__orb--two"></span>
+  </div>
   <main class="contact-page">
     <section class="contact-hero">
       <h1>{{ t('contact.title') }}</h1>
@@ -76,6 +80,50 @@ function submitForm() {
     </section>
 
     <section class="contact-layout">
+      <aside class="contact-info" aria-labelledby="contact-info-title">
+        <div class="contact-info-intro">
+          <span class="contact-kicker">{{ t('home.aboutSub') }}</span>
+          <h2 id="contact-info-title">{{ t('contact.infoTitle') }}</h2>
+          <p>{{ t('home.aboutDesc') }}</p>
+        </div>
+
+        <div class="contact-info-cards">
+          <article class="info-card">
+            <span class="info-card-icon" aria-hidden="true">↗</span>
+            <div>
+              <h3>{{ t('contact.infoEmail') }}</h3>
+              <p>{{ companyEmail }}</p>
+            </div>
+          </article>
+
+          <article class="info-card">
+            <span class="info-card-icon" aria-hidden="true">☎</span>
+            <div>
+              <h3>{{ t('contact.infoTel') }}</h3>
+              <a :href="`tel:${t('contact.info.tel')}`">{{ t('contact.info.tel') }}</a>
+            </div>
+          </article>
+
+          <article class="info-card">
+            <span class="info-card-icon" aria-hidden="true">＋</span>
+            <div>
+              <h3>{{ t('contact.infoFax') }}</h3>
+              <p>{{ t('contact.info.fax') }}</p>
+            </div>
+          </article>
+
+          <article class="info-card info-card-address">
+            <span class="info-card-icon" aria-hidden="true">⌖</span>
+            <div>
+              <h3>{{ t('contact.infoAddress') }}</h3>
+              <p>{{ t('contact.info.address') }}</p>
+            </div>
+          </article>
+        </div>
+
+        <p class="contact-info-note">{{ t('contact.securityNote') }}</p>
+      </aside>
+
       <form class="contact-form" @submit.prevent="submitForm">
         <h2>{{ t('contact.formTitle') }}</h2>
 
@@ -168,5 +216,205 @@ function submitForm() {
     </section>
   </main>
 </template>
+
+<style>
+/* Contact page final override: intentionally high-contrast and unmistakable. */
+.contact-page {
+  background: #110d12 !important;
+  color: #fff8ee !important;
+}
+
+.contact-page::before {
+  width: 52rem !important;
+  height: 52rem !important;
+  top: -34rem !important;
+  right: -22rem !important;
+  border-color: rgba(224, 155, 73, 0.22) !important;
+}
+
+.contact-page::after {
+  width: 30rem !important;
+  height: 30rem !important;
+  bottom: -21rem !important;
+  left: -16rem !important;
+  border-color: rgba(158, 42, 46, 0.25) !important;
+}
+
+.contact-page .contact-container,
+.contact-page .contact-inner,
+.contact-page .contact-content,
+.contact-page .container {
+  width: min(1180px, calc(100% - 4rem)) !important;
+}
+
+.contact-page .contact-header,
+.contact-page .contact-heading,
+.contact-page .page-header {
+  max-width: 900px !important;
+  margin: 0 0 4.5rem !important;
+  text-align: left !important;
+}
+
+.contact-page h1,
+.contact-page .contact-title,
+.contact-page .contact-heading h1 {
+  max-width: 850px !important;
+  margin: 0 !important;
+  color: #e0a05a !important;
+  font-size: clamp(3rem, 7vw, 6.6rem) !important;
+  line-height: 0.98 !important;
+  letter-spacing: -0.07em !important;
+}
+
+.contact-page .contact-header p,
+.contact-page .contact-subtitle,
+.contact-page .contact-intro,
+.contact-page .contact-lead {
+  max-width: 560px !important;
+  margin: 1.5rem 0 0 !important;
+  color: rgba(255, 248, 238, 0.62) !important;
+  font-size: 1rem !important;
+  line-height: 1.8 !important;
+}
+
+.contact-page .contact-layout,
+.contact-page .contact-grid,
+.contact-page .contact-content-grid,
+.contact-page .contact-main {
+  grid-template-columns: minmax(260px, 0.72fr) minmax(440px, 1.28fr) !important;
+  gap: clamp(3rem, 10vw, 10rem) !important;
+  align-items: start !important;
+}
+
+.contact-page .contact-info,
+.contact-page .contact-story,
+.contact-page .contact-description {
+  max-width: 390px !important;
+  padding-top: 0.5rem !important;
+}
+
+.contact-page .contact-info::before,
+.contact-page .contact-story::before {
+  width: 142px !important;
+  height: 142px !important;
+  margin-bottom: 2.2rem !important;
+  border: 1px solid rgba(224, 160, 90, 0.8) !important;
+  background:
+    linear-gradient(90deg, transparent 49.5%, rgba(224, 160, 90, 0.5) 50%, transparent 50.5%),
+    linear-gradient(transparent 49.5%, rgba(224, 160, 90, 0.5) 50%, transparent 50.5%),
+    radial-gradient(circle at center, transparent 29%, rgba(224, 160, 90, 0.45) 29.5%, transparent 30.5%) !important;
+  background-size: 100% 100%, 100% 100%, 100% 100% !important;
+  box-shadow: none !important;
+  color: #e0a05a !important;
+  font-size: 3rem !important;
+  line-height: 142px !important;
+}
+
+.contact-page .contact-story h2,
+.contact-page .contact-info h2,
+.contact-page .contact-description h2 {
+  max-width: 320px !important;
+  margin: 0 0 1rem !important;
+  color: #fff8ee !important;
+  font-size: 1.7rem !important;
+  line-height: 1.25 !important;
+}
+
+.contact-page .contact-story > p + p,
+.contact-page .contact-info > p + p,
+.contact-page .contact-description > p + p {
+  display: none !important;
+}
+
+.contact-page .contact-form,
+.contact-page .contact-form-card,
+.contact-page .form-wrapper,
+.contact-page .contact-form-wrapper {
+  padding: clamp(2rem, 5vw, 4rem) !important;
+  border: 1px solid rgba(255, 248, 238, 0.16) !important;
+  border-radius: 0 !important;
+  background: rgba(53, 37, 56, 0.62) !important;
+  box-shadow: 18px 18px 0 rgba(224, 160, 90, 0.12) !important;
+  backdrop-filter: blur(10px) !important;
+}
+
+.contact-page .contact-form form,
+.contact-page form.contact-form,
+.contact-page .contact-form-wrapper form {
+  gap: 1.25rem !important;
+}
+
+.contact-page label {
+  color: rgba(255, 248, 238, 0.78) !important;
+  font-size: 0.76rem !important;
+  letter-spacing: 0.04em !important;
+}
+
+.contact-page input,
+.contact-page textarea,
+.contact-page select {
+  border: 0 !important;
+  border-bottom: 1px solid rgba(255, 248, 238, 0.23) !important;
+  border-radius: 0 !important;
+  color: #fff8ee !important;
+  background: rgba(255, 248, 238, 0.08) !important;
+  box-shadow: none !important;
+}
+
+.contact-page input:focus,
+.contact-page textarea:focus,
+.contact-page select:focus {
+  border-bottom-color: #e0a05a !important;
+  background: rgba(255, 248, 238, 0.13) !important;
+  box-shadow: none !important;
+}
+
+.contact-page button,
+.contact-page input[type='submit'] {
+  min-width: 8.5rem !important;
+  border: 1px solid #e0a05a !important;
+  border-radius: 0 !important;
+  color: #e0a05a !important;
+  background: transparent !important;
+}
+
+.contact-page button:hover,
+.contact-page input[type='submit']:hover {
+  color: #110d12 !important;
+  background: #e0a05a !important;
+}
+
+@media (max-width: 800px) {
+  .contact-page .contact-container,
+  .contact-page .contact-inner,
+  .contact-page .contact-content,
+  .contact-page .container { width: min(620px, calc(100% - 2.2rem)) !important; }
+  .contact-page .contact-header,
+  .contact-page .contact-heading,
+  .contact-page .page-header { margin-bottom: 3rem !important; }
+  .contact-page .contact-layout,
+  .contact-page .contact-grid,
+  .contact-page .contact-content-grid,
+  .contact-page .contact-main { grid-template-columns: 1fr !important; gap: 3rem !important; }
+  .contact-page .contact-form,
+  .contact-page .contact-form-card,
+  .contact-page .form-wrapper,
+  .contact-page .contact-form-wrapper { box-shadow: 9px 9px 0 rgba(224, 160, 90, 0.12) !important; }
+}
+
+@media (max-width: 520px) {
+  .contact-page .contact-container,
+  .contact-page .contact-inner,
+  .contact-page .contact-content,
+  .contact-page .container { width: calc(100% - 2rem) !important; }
+  .contact-page h1,
+  .contact-page .contact-title,
+  .contact-page .contact-heading h1 { font-size: clamp(2.75rem, 14vw, 4rem) !important; }
+  .contact-page .contact-form,
+  .contact-page .contact-form-card,
+  .contact-page .form-wrapper,
+  .contact-page .contact-form-wrapper { padding: 1.5rem !important; }
+}
+</style>
 
 <style src="~/assets/css/contact.css"></style>
