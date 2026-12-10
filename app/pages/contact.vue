@@ -1,10 +1,109 @@
 <script setup lang="ts">
-import { reactive } from 'vue'
+import { computed, nextTick, reactive, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 const { t } = useI18n()
 
-const companyEmail = t('common.contactEmail')
+const companyEmail = 'ds0978088119@gmail.com'
+const formElement = ref<HTMLFormElement | null>(null)
+const isSubmitting = ref(false)
+const isSubmitted = ref(false)
+const hasAttemptedSubmit = ref(false)
+const isEyeOpen = ref(false)
+const isCategoryOpen = ref(false)
+const eyeElement = ref<HTMLElement | null>(null)
+const eyeOffsetX = ref(0)
+const eyeOffsetY = ref(0)
+const focusedFormTarget = ref<HTMLElement | null>(null)
+const fallbackBusinessHours = computed(() => [
+  t('contact.businessHoursMonday'),
+  t('contact.businessHoursTuesday'),
+  t('contact.businessHoursWednesday'),
+  t('contact.businessHoursThursday'),
+  t('contact.businessHoursFriday'),
+  t('contact.businessHoursSaturday'),
+  t('contact.businessHoursSunday'),
+])
+
+const serviceHoursRows = fallbackBusinessHours
+
+function clamp(value: number, min: number, max: number) {
+  return Math.min(Math.max(value, min), max)
+}
+
+function updateEyeTarget(target: EventTarget | null) {
+  if (!(target instanceof HTMLElement)) return
+
+  const targetElement = target.matches('input, textarea, select')
+    ? target
+    : target.closest<HTMLElement>('.info-card')
+  if (!targetElement) return
+
+  const eyeRect = eyeElement.value?.getBoundingClientRect()
+  if (!eyeRect) return
+
+  const eyeSize = Math.min(165, document.documentElement.clientWidth * 0.42)
+  const eyeCenterX = eyeRect.left + eyeRect.width / 2
+  const eyeCenterY = eyeRect.top + eyeSize / 2
+  const targetRect = targetElement.getBoundingClientRect()
+
+  if (targetElement.matches('.info-card')) {
+    const targetCenterX = targetRect.left + targetRect.width / 2
+    const targetCenterY = targetRect.top + targetRect.height / 2
+
+    eyeOffsetX.value = clamp((targetCenterX - eyeCenterX) / 320, -1, 1)
+    eyeOffsetY.value = clamp((targetCenterY - eyeCenterY) / 480, -1.1, 1.1)
+    return
+  }
+
+  const formRect = formElement.value?.getBoundingClientRect()
+  if (!formRect) return
+
+  const formCenterX = formRect.left + formRect.width / 2
+  const formCenterY = formRect.top + formRect.height / 2
+  const fieldCenterX = targetRect.left + targetRect.width / 2
+  const fieldCenterY = targetRect.top + targetRect.height / 2
+  const boxGazeX = clamp((formCenterX - eyeCenterX) / 800, 0.25, 0.45)
+  const boxGazeY = clamp((formCenterY - eyeCenterY) / 900, -0.1, 0.3)
+  const fieldOffsetX = (fieldCenterX - formCenterX) / (formRect.width / 2)
+  const fieldOffsetY = (fieldCenterY - formCenterY) / (formRect.height / 2)
+
+  eyeOffsetX.value = clamp(boxGazeX + fieldOffsetX * 0.7, -1, 1)
+  eyeOffsetY.value = clamp(boxGazeY + fieldOffsetY * 1, -1.1, 1.1)
+}
+
+function handleFormFocusIn(event: FocusEvent) {
+  focusedFormTarget.value = event.target instanceof HTMLElement ? event.target : null
+  isEyeOpen.value = true
+  updateEyeTarget(event.target)
+}
+
+function handleFormFocusOut(event: FocusEvent) {
+  const nextTarget = event.relatedTarget
+  if (nextTarget instanceof Node && formElement.value?.contains(nextTarget)) return
+
+  focusedFormTarget.value = null
+  isEyeOpen.value = false
+  eyeOffsetX.value = 0
+  eyeOffsetY.value = 0
+}
+
+function handleInfoCardEnter(event: MouseEvent) {
+  isEyeOpen.value = true
+  updateEyeTarget(event.currentTarget)
+}
+
+function handleInfoCardLeave() {
+  if (focusedFormTarget.value) {
+    isEyeOpen.value = true
+    updateEyeTarget(focusedFormTarget.value)
+    return
+  }
+
+  isEyeOpen.value = false
+  eyeOffsetX.value = 0
+  eyeOffsetY.value = 0
+}
 
 const form = reactive({
   company: '',
@@ -23,19 +122,114 @@ const form = reactive({
 type ContactForm = typeof form
 type ContactFormKey = keyof ContactForm
 
+type InquiryValue = 'product' | 'cooperation' | 'quote' | 'other'
+
+const errors = reactive<Partial<Record<ContactFormKey, string>>>({})
+const categoryOptions = computed(() => [
+  { value: 'product' as const, label: t('contact.inquiryProduct') },
+  { value: 'cooperation' as const, label: t('contact.inquiryCooperation') },
+  { value: 'quote' as const, label: t('contact.inquiryQuote') },
+  { value: 'other' as const, label: t('contact.inquiryOther') },
+])
+
 function cleanInput(value: unknown) {
   return String(value)
     .replace(/[<>]/g, '')
-    .replace(/javascript:/gi, '')
-    .replace(/on\w+=/gi, '')
-    .replace(/data:/gi, '')
+    .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, '')
+    .replace(/(?:javascript|vbscript|data):/gi, '')
+    .replace(/\bon\w+\s*=/gi, '')
     .trim()
 }
 
-function submitForm() {
-  if (form.website) {
+function normalizePhone(value: string) {
+  return value.replace(/[^0-9+()\s-]/g, '').slice(0, 40)
+}
+
+function normalizeEmail(value: string) {
+  return value.replace(/[^A-Za-z0-9@._+-]/g, '').slice(0, 100)
+}
+
+function handlePhoneInput(key: 'tel' | 'fax') {
+  form[key] = normalizePhone(form[key])
+  clearError(key)
+}
+
+function handleEmailInput() {
+  form.email = normalizeEmail(form.email)
+  clearError('email')
+}
+
+function toggleCategoryMenu() {
+  isCategoryOpen.value = !isCategoryOpen.value
+}
+
+function handleCategoryKeydown(event: KeyboardEvent) {
+  if (event.key === 'Escape') {
+    isCategoryOpen.value = false
     return
   }
+
+  if (['ArrowDown', 'ArrowUp', 'Enter', ' '].includes(event.key)) {
+    isCategoryOpen.value = true
+  }
+}
+
+function handleCategoryBlur() {
+  isCategoryOpen.value = false
+}
+
+function handleCategoryChange() {
+  clearError('category')
+  isCategoryOpen.value = false
+}
+
+function clearError(key: ContactFormKey) {
+  delete errors[key]
+}
+
+function errorId(key: ContactFormKey) {
+  return `contact-${key}-error`
+}
+
+function validateForm() {
+  Object.keys(errors).forEach((key) => delete errors[key as ContactFormKey])
+
+  const requiredFields: ContactFormKey[] = ['name', 'email', 'tel', 'category', 'subject', 'message']
+
+  requiredFields.forEach((key) => {
+    if (!cleanInput(form[key])) {
+      errors[key] = t('contact.errorRequired')
+    }
+  })
+
+  if (form.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email.trim())) {
+    errors.email = t('contact.errorEmail')
+  }
+
+  if (form.tel && form.tel.replace(/\D/g, '').length < 7) {
+    errors.tel = t('contact.errorTel')
+  }
+
+  return Object.keys(errors).length === 0
+}
+
+function categoryLabel(value: string) {
+  return categoryOptions.value.find((option) => option.value === value)?.label || value
+}
+
+function submitForm() {
+  if (form.website || isSubmitting.value) {
+    return
+  }
+
+  hasAttemptedSubmit.value = true
+
+  if (!validateForm()) {
+    nextTick(() => formElement.value?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus())
+    return
+  }
+
+  isSubmitting.value = true
 
   const cleaned = {} as Record<ContactFormKey, string>
 
@@ -43,9 +237,9 @@ function submitForm() {
     cleaned[key] = cleanInput(form[key])
   })
 
-  const subject =
-    cleaned.subject ||
-    t('contact.defaultMailSubject')
+  const subject = (cleaned.subject || t('contact.defaultMailSubject'))
+    .replace(/[\r\n]+/g, ' ')
+    .slice(0, 120)
 
   const body = [
     `${t('contact.company')}: ${cleaned.company}`,
@@ -55,7 +249,8 @@ function submitForm() {
     `${t('contact.address')}: ${cleaned.address}`,
     `${t('contact.tel')}: ${cleaned.tel}`,
     `${t('contact.fax')}: ${cleaned.fax}`,
-    `${t('contact.category')}: ${cleaned.category}`,
+    `${t('contact.category')}: ${categoryLabel(cleaned.category)}`,
+    `${t('contact.subject')}: ${cleaned.subject}`,
     '',
     `${t('contact.message')}:`,
     cleaned.message,
@@ -65,6 +260,21 @@ function submitForm() {
     `mailto:${companyEmail}` +
     `?subject=${encodeURIComponent(subject)}` +
     `&body=${encodeURIComponent(body)}`
+
+  window.setTimeout(() => {
+    isSubmitting.value = false
+    isSubmitted.value = true
+  }, 450)
+}
+
+function resetForm() {
+  Object.keys(form).forEach((key) => {
+    form[key as ContactFormKey] = ''
+  })
+  Object.keys(errors).forEach((key) => delete errors[key as ContactFormKey])
+  hasAttemptedSubmit.value = false
+  isSubmitted.value = false
+  nextTick(() => formElement.value?.querySelector<HTMLInputElement>('input[name="name"]')?.focus())
 }
 </script>
 
@@ -74,37 +284,52 @@ function submitForm() {
     <span class="contact-atmosphere__orb contact-atmosphere__orb--two"></span>
   </div>
   <main class="contact-page">
-    <section class="contact-hero">
-      <h1>{{ t('contact.title') }}</h1>
-      <p>{{ t('contact.desc') }}</p>
-    </section>
+    <section class="contact-layout" :aria-label="t('contact.infoTitle')">
+      <aside
+        ref="eyeElement"
+        class="contact-info"
+        :class="{ 'contact-info--eye-open': isEyeOpen }"
+        :style="{
+          '--eye-x': `${eyeOffsetX}rem`,
+          '--eye-y': `${eyeOffsetY}rem`,
+          '--eye-lid-y': `${eyeOffsetY * 0.75}rem`,
+          '--lid-x': `${eyeOffsetX * 0.75}rem`,
+          '--pupil-x': `${eyeOffsetX}rem`,
+        }"
+        aria-labelledby="contact-info-title"
+      >
+        <span class="contact-eye" aria-hidden="true">
+          <span class="contact-eye-lid contact-eye-lid--main">{{ isEyeOpen ? '⌒' : '⌣' }}</span>
+          <span class="contact-eye-gaze">
+            <span class="contact-eye-lid contact-eye-lid--lower">⌣</span>
+            <span class="contact-eye-pupil"></span>
+          </span>
+        </span>
 
-    <section class="contact-layout">
-      <aside class="contact-info" aria-labelledby="contact-info-title">
         <div class="contact-info-intro">
-          <span class="contact-kicker">{{ t('home.aboutSub') }}</span>
-          <h2 id="contact-info-title">{{ t('contact.infoTitle') }}</h2>
+          <span class="contact-kicker">{{ t('contact.infoTitle') }}</span>
+          <h2 id="contact-info-title">{{ t('contact.headline') }}</h2>
           <p>{{ t('home.aboutDesc') }}</p>
         </div>
 
         <div class="contact-info-cards">
-          <article class="info-card">
+          <article class="info-card" @mouseenter="handleInfoCardEnter" @mouseleave="handleInfoCardLeave">
             <span class="info-card-icon" aria-hidden="true">↗</span>
             <div>
               <h3>{{ t('contact.infoEmail') }}</h3>
-              <p>{{ companyEmail }}</p>
+              <a :href="`mailto:${companyEmail}`">{{ companyEmail }}</a>
             </div>
           </article>
 
-          <article class="info-card">
+          <article class="info-card" @mouseenter="handleInfoCardEnter" @mouseleave="handleInfoCardLeave">
             <span class="info-card-icon" aria-hidden="true">☎</span>
             <div>
               <h3>{{ t('contact.infoTel') }}</h3>
-              <a :href="`tel:${t('contact.info.tel')}`">{{ t('contact.info.tel') }}</a>
+              <a :href="`tel:${t('contact.info.tel').replace(/[^0-9+]/g, '')}`">{{ t('contact.info.tel') }}</a>
             </div>
           </article>
 
-          <article class="info-card">
+          <article class="info-card" @mouseenter="handleInfoCardEnter" @mouseleave="handleInfoCardLeave">
             <span class="info-card-icon" aria-hidden="true">＋</span>
             <div>
               <h3>{{ t('contact.infoFax') }}</h3>
@@ -112,20 +337,39 @@ function submitForm() {
             </div>
           </article>
 
-          <article class="info-card info-card-address">
+          <article class="info-card info-card-address" @mouseenter="handleInfoCardEnter" @mouseleave="handleInfoCardLeave">
             <span class="info-card-icon" aria-hidden="true">⌖</span>
             <div>
               <h3>{{ t('contact.infoAddress') }}</h3>
               <p>{{ t('contact.info.address') }}</p>
             </div>
           </article>
+
+          <article class="info-card" @mouseenter="handleInfoCardEnter" @mouseleave="handleInfoCardLeave">
+            <span class="info-card-icon" aria-hidden="true">◷</span>
+            <div>
+              <h3>{{ t('contact.serviceHours') }}</h3>
+              <p class="business-hours-list">
+                <span v-for="(hours, index) in serviceHoursRows" :key="`${index}-${hours}`" class="business-hours-row">{{ hours }}</span>
+              </p>
+            </div>
+          </article>
         </div>
 
-        <p class="contact-info-note">{{ t('contact.securityNote') }}</p>
       </aside>
 
-      <form class="contact-form" @submit.prevent="submitForm">
+      <form
+        ref="formElement"
+        class="contact-form"
+        novalidate
+        :aria-busy="isSubmitting"
+        @focusin="handleFormFocusIn"
+        @focusout="handleFormFocusOut"
+        @submit.prevent="submitForm"
+      >
         <h2>{{ t('contact.formTitle') }}</h2>
+        <p class="form-intro">{{ t('contact.formIntro') }}</p>
+        <p class="required-hint">{{ t('contact.requiredHint') }}</p>
 
         <input
           v-model="form.website"
@@ -136,285 +380,127 @@ function submitForm() {
           autocomplete="off"
         />
 
+        <div v-if="isSubmitted" class="contact-success" role="status" aria-live="polite">
+          <span class="contact-success-mark" aria-hidden="true">✓</span>
+          <h3>{{ t('contact.successTitle') }}</h3>
+          <p>{{ t('contact.successText') }}</p>
+          <button type="button" class="contact-secondary-button" @click="resetForm">
+            {{ t('contact.successReset') }}
+          </button>
+        </div>
+
+        <template v-else>
         <div class="form-grid">
-          <label>
+          <label for="contact-company">
             {{ t('contact.company') }}
-            <input v-model="form.company" type="text" name="company" maxlength="80" />
+            <input id="contact-company" v-model="form.company" type="text" name="company" maxlength="80" autocomplete="organization" />
           </label>
 
-          <label>
-            {{ t('contact.name') }}
-            <input v-model="form.name" type="text" name="name" maxlength="60" required />
+          <label for="contact-name">
+            <span class="field-label">{{ t('contact.name') }} <span class="required-mark" aria-hidden="true">*</span></span>
+            <input id="contact-name" v-model="form.name" type="text" name="name" maxlength="60" autocomplete="name" required aria-required="true" :aria-invalid="Boolean(errors.name)" :aria-describedby="errors.name ? errorId('name') : undefined" @input="clearError('name')" />
+            <span v-if="errors.name" :id="errorId('name')" class="field-error" role="alert">{{ errors.name }}</span>
           </label>
 
-          <label>
+          <label for="contact-country">
             {{ t('contact.country') }}
-            <input v-model="form.country" type="text" name="country" maxlength="30" />
+            <input id="contact-country" v-model="form.country" type="text" name="country" maxlength="30" autocomplete="country-name" />
           </label>
 
-          <label>
-            {{ t('contact.email') }}
-            <input v-model="form.email" type="email" name="email" maxlength="50" required />
+          <label for="contact-email">
+            <span class="field-label">{{ t('contact.email') }} <span class="required-mark" aria-hidden="true">*</span></span>
+            <input id="contact-email" v-model="form.email" type="email" name="email" maxlength="100" inputmode="email" autocomplete="email" pattern="[A-Za-z0-9@._+\-]+" required aria-required="true" :aria-invalid="Boolean(errors.email)" :aria-describedby="errors.email ? errorId('email') : undefined" @input="handleEmailInput" />
+            <span v-if="errors.email" :id="errorId('email')" class="field-error" role="alert">{{ errors.email }}</span>
           </label>
 
-          <label>
+          <label for="contact-address">
             {{ t('contact.address') }}
-            <input v-model="form.address" type="text" name="address" maxlength="200" />
+            <input id="contact-address" v-model="form.address" type="text" name="address" maxlength="200" autocomplete="street-address" />
           </label>
 
-          <label>
+          <label for="contact-tel">
             <span>
               {{ t('contact.tel') }} <span class="required-mark" aria-hidden="true">*</span>
             </span>
-            <input v-model="form.tel" type="tel" name="tel" maxlength="40" inputmode="tel" autocomplete="tel" pattern="[0-9+()\s-]{7,40}" required />
+            <input id="contact-tel" v-model="form.tel" type="tel" name="tel" maxlength="40" inputmode="tel" autocomplete="tel" pattern="[0-9+()\s-]{7,40}" required aria-required="true" :aria-invalid="Boolean(errors.tel)" :aria-describedby="errors.tel ? errorId('tel') : undefined" @input="handlePhoneInput('tel')" />
+            <span v-if="errors.tel" :id="errorId('tel')" class="field-error" role="alert">{{ errors.tel }}</span>
           </label>
 
-          <label>
-            {{ t('contact.fax') }}
-            <input v-model="form.fax" type="text" name="fax" maxlength="40" />
-          </label>
-
-          <label>
-            {{ t('contact.category') }}
-            <select v-model="form.category" name="category" required>
+          <label for="contact-category">
+            <span class="field-label">
+              {{ t('contact.selectInquiry') }}
+              <span class="select-arrow" :class="{ 'select-arrow--open': isCategoryOpen }" aria-hidden="true"></span>
+              <span class="required-mark" aria-hidden="true">*</span>
+            </span>
+            <select
+              id="contact-category"
+              :class="{ 'select-open': isCategoryOpen }"
+              v-model="form.category"
+              name="category"
+              required
+              aria-required="true"
+              :aria-invalid="Boolean(errors.category)"
+              :aria-describedby="errors.category ? errorId('category') : undefined"
+              @mousedown="toggleCategoryMenu"
+              @keydown="handleCategoryKeydown"
+              @blur="handleCategoryBlur"
+              @change="handleCategoryChange"
+            >
               <option value="">{{ t('contact.categoryPlaceholder') }}</option>
-              <option value="product">{{ t('contact.categoryProduct') }}</option>
-              <option value="cooperation">{{ t('contact.categoryCooperation') }}</option>
-              <option value="technical">{{ t('contact.categoryTechnical') }}</option>
-              <option value="security">{{ t('contact.categorySecurity') }}</option>
-              <option value="other">{{ t('contact.categoryOther') }}</option>
+              <option v-for="option in categoryOptions" :key="option.value" :value="option.value">
+                {{ option.label }}
+              </option>
             </select>
+            <span v-if="errors.category" :id="errorId('category')" class="field-error" role="alert">{{ errors.category }}</span>
           </label>
 
-          <label class="full">
-            {{ t('contact.subject') }}
-            <input v-model="form.subject" type="text" name="subject" maxlength="120" required />
+          <label for="contact-fax">
+            {{ t('contact.fax') }}
+            <input id="contact-fax" v-model="form.fax" type="text" name="fax" maxlength="40" inputmode="tel" autocomplete="tel" pattern="[0-9+()\s-]{0,40}" @input="handlePhoneInput('fax')" />
+          </label>
+
+          <label class="full" for="contact-subject">
+            <span class="field-label">{{ t('contact.subject') }} <span class="required-mark" aria-hidden="true">*</span></span>
+            <input id="contact-subject" v-model="form.subject" type="text" name="subject" maxlength="120" required aria-required="true" :aria-invalid="Boolean(errors.subject)" :aria-describedby="errors.subject ? errorId('subject') : undefined" @input="clearError('subject')" />
+            <span v-if="errors.subject" :id="errorId('subject')" class="field-error" role="alert">{{ errors.subject }}</span>
           </label>
         </div>
 
-        <label class="full">
-          {{ t('contact.message') }}
+        <label class="full" for="contact-message">
+          <span class="field-label">{{ t('contact.message') }} <span class="required-mark" aria-hidden="true">*</span></span>
           <textarea
+            id="contact-message"
             v-model="form.message"
             name="message"
             rows="7"
             maxlength="1000"
             required
+            aria-required="true"
+            :aria-invalid="Boolean(errors.message)"
+            :aria-describedby="errors.message ? errorId('message') : undefined"
+            @input="clearError('message')"
           ></textarea>
+          <span v-if="errors.message" :id="errorId('message')" class="field-error" role="alert">{{ errors.message }}</span>
         </label>
 
-        <p class="form-note">
-          {{ t('contact.securityNote') }}
-        </p>
+        <div class="form-footer">
+          <p class="form-note">
+            <strong>{{ t('contact.responseTime') }}</strong>
+            <br />
+            <span>{{ t('contact.privacyNote') }}</span>
+          </p>
 
-        <button type="submit">
-          {{ t('contact.submit') }}
-        </button>
+          <button class="contact-submit-button" type="submit" :disabled="isSubmitting">
+            <span v-if="isSubmitting" class="button-spinner" aria-hidden="true"></span>
+            {{ isSubmitting ? t('contact.submitSending') : t('contact.submit') }}
+          </button>
+        </div>
+        </template>
       </form>
 
 
     </section>
   </main>
 </template>
-
-<style>
-/* Contact page final override: intentionally high-contrast and unmistakable. */
-.contact-page {
-  background: #110d12 !important;
-  color: #fff8ee !important;
-}
-
-.contact-page::before {
-  width: 52rem !important;
-  height: 52rem !important;
-  top: -34rem !important;
-  right: -22rem !important;
-  border-color: rgba(224, 155, 73, 0.22) !important;
-}
-
-.contact-page::after {
-  width: 30rem !important;
-  height: 30rem !important;
-  bottom: -21rem !important;
-  left: -16rem !important;
-  border-color: rgba(158, 42, 46, 0.25) !important;
-}
-
-.contact-page .contact-container,
-.contact-page .contact-inner,
-.contact-page .contact-content,
-.contact-page .container {
-  width: min(1180px, calc(100% - 4rem)) !important;
-}
-
-.contact-page .contact-header,
-.contact-page .contact-heading,
-.contact-page .page-header {
-  max-width: 900px !important;
-  margin: 0 0 4.5rem !important;
-  text-align: left !important;
-}
-
-.contact-page h1,
-.contact-page .contact-title,
-.contact-page .contact-heading h1 {
-  max-width: 850px !important;
-  margin: 0 !important;
-  color: #e0a05a !important;
-  font-size: clamp(3rem, 7vw, 6.6rem) !important;
-  line-height: 0.98 !important;
-  letter-spacing: -0.07em !important;
-}
-
-.contact-page .contact-header p,
-.contact-page .contact-subtitle,
-.contact-page .contact-intro,
-.contact-page .contact-lead {
-  max-width: 560px !important;
-  margin: 1.5rem 0 0 !important;
-  color: rgba(255, 248, 238, 0.62) !important;
-  font-size: 1rem !important;
-  line-height: 1.8 !important;
-}
-
-.contact-page .contact-layout,
-.contact-page .contact-grid,
-.contact-page .contact-content-grid,
-.contact-page .contact-main {
-  grid-template-columns: minmax(260px, 0.72fr) minmax(440px, 1.28fr) !important;
-  gap: clamp(3rem, 10vw, 10rem) !important;
-  align-items: start !important;
-}
-
-.contact-page .contact-info,
-.contact-page .contact-story,
-.contact-page .contact-description {
-  max-width: 390px !important;
-  padding-top: 0.5rem !important;
-}
-
-.contact-page .contact-info::before,
-.contact-page .contact-story::before {
-  width: 142px !important;
-  height: 142px !important;
-  margin-bottom: 2.2rem !important;
-  border: 1px solid rgba(224, 160, 90, 0.8) !important;
-  background:
-    linear-gradient(90deg, transparent 49.5%, rgba(224, 160, 90, 0.5) 50%, transparent 50.5%),
-    linear-gradient(transparent 49.5%, rgba(224, 160, 90, 0.5) 50%, transparent 50.5%),
-    radial-gradient(circle at center, transparent 29%, rgba(224, 160, 90, 0.45) 29.5%, transparent 30.5%) !important;
-  background-size: 100% 100%, 100% 100%, 100% 100% !important;
-  box-shadow: none !important;
-  color: #e0a05a !important;
-  font-size: 3rem !important;
-  line-height: 142px !important;
-}
-
-.contact-page .contact-story h2,
-.contact-page .contact-info h2,
-.contact-page .contact-description h2 {
-  max-width: 320px !important;
-  margin: 0 0 1rem !important;
-  color: #fff8ee !important;
-  font-size: 1.7rem !important;
-  line-height: 1.25 !important;
-}
-
-.contact-page .contact-story > p + p,
-.contact-page .contact-info > p + p,
-.contact-page .contact-description > p + p {
-  display: none !important;
-}
-
-.contact-page .contact-form,
-.contact-page .contact-form-card,
-.contact-page .form-wrapper,
-.contact-page .contact-form-wrapper {
-  padding: clamp(2rem, 5vw, 4rem) !important;
-  border: 1px solid rgba(255, 248, 238, 0.16) !important;
-  border-radius: 0 !important;
-  background: rgba(53, 37, 56, 0.62) !important;
-  box-shadow: 18px 18px 0 rgba(224, 160, 90, 0.12) !important;
-  backdrop-filter: blur(10px) !important;
-}
-
-.contact-page .contact-form form,
-.contact-page form.contact-form,
-.contact-page .contact-form-wrapper form {
-  gap: 1.25rem !important;
-}
-
-.contact-page label {
-  color: rgba(255, 248, 238, 0.78) !important;
-  font-size: 0.76rem !important;
-  letter-spacing: 0.04em !important;
-}
-
-.contact-page input,
-.contact-page textarea,
-.contact-page select {
-  border: 0 !important;
-  border-bottom: 1px solid rgba(255, 248, 238, 0.23) !important;
-  border-radius: 0 !important;
-  color: #fff8ee !important;
-  background: rgba(255, 248, 238, 0.08) !important;
-  box-shadow: none !important;
-}
-
-.contact-page input:focus,
-.contact-page textarea:focus,
-.contact-page select:focus {
-  border-bottom-color: #e0a05a !important;
-  background: rgba(255, 248, 238, 0.13) !important;
-  box-shadow: none !important;
-}
-
-.contact-page button,
-.contact-page input[type='submit'] {
-  min-width: 8.5rem !important;
-  border: 1px solid #e0a05a !important;
-  border-radius: 0 !important;
-  color: #e0a05a !important;
-  background: transparent !important;
-}
-
-.contact-page button:hover,
-.contact-page input[type='submit']:hover {
-  color: #110d12 !important;
-  background: #e0a05a !important;
-}
-
-@media (max-width: 800px) {
-  .contact-page .contact-container,
-  .contact-page .contact-inner,
-  .contact-page .contact-content,
-  .contact-page .container { width: min(620px, calc(100% - 2.2rem)) !important; }
-  .contact-page .contact-header,
-  .contact-page .contact-heading,
-  .contact-page .page-header { margin-bottom: 3rem !important; }
-  .contact-page .contact-layout,
-  .contact-page .contact-grid,
-  .contact-page .contact-content-grid,
-  .contact-page .contact-main { grid-template-columns: 1fr !important; gap: 3rem !important; }
-  .contact-page .contact-form,
-  .contact-page .contact-form-card,
-  .contact-page .form-wrapper,
-  .contact-page .contact-form-wrapper { box-shadow: 9px 9px 0 rgba(224, 160, 90, 0.12) !important; }
-}
-
-@media (max-width: 520px) {
-  .contact-page .contact-container,
-  .contact-page .contact-inner,
-  .contact-page .contact-content,
-  .contact-page .container { width: calc(100% - 2rem) !important; }
-  .contact-page h1,
-  .contact-page .contact-title,
-  .contact-page .contact-heading h1 { font-size: clamp(2.75rem, 14vw, 4rem) !important; }
-  .contact-page .contact-form,
-  .contact-page .contact-form-card,
-  .contact-page .form-wrapper,
-  .contact-page .contact-form-wrapper { padding: 1.5rem !important; }
-}
-</style>
 
 <style src="~/assets/css/contact.css"></style>
