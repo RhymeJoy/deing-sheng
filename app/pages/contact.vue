@@ -2,7 +2,7 @@
 import { computed, nextTick, reactive, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-const { t } = useI18n()
+const { t, locale } = useI18n()
 
 const companyEmail = 'ds0978088119@gmail.com'
 const formElement = ref<HTMLFormElement | null>(null)
@@ -11,6 +11,8 @@ const isSubmitted = ref(false)
 const hasAttemptedSubmit = ref(false)
 const isEyeOpen = ref(false)
 const isCategoryOpen = ref(false)
+const isCountryOpen = ref(false)
+const countryActiveIndex = ref(-1)
 const eyeElement = ref<HTMLElement | null>(null)
 const eyeOffsetX = ref(0)
 const eyeOffsetY = ref(0)
@@ -132,6 +134,55 @@ const categoryOptions = computed(() => [
   { value: 'other' as const, label: t('contact.inquiryOther') },
 ])
 
+const countryCodes = `
+AD AE AF AG AI AL AM AO AQ AR AS AT AU AW AX AZ
+BA BB BD BE BF BG BH BI BJ BL BM BN BO BQ BR BS BT BV BW BY BZ
+CA CC CD CF CG CH CI CK CL CM CN CO CR CU CV CW CX CY CZ
+DE DJ DK DM DO DZ
+EC EE EG EH ER ES ET
+FI FJ FK FM FO FR
+GA GB GD GE GF GG GH GI GL GM GN GP GQ GR GS GT GU GW GY
+HK HM HN HR HT HU
+ID IE IL IM IN IO IQ IR IS IT JE JM JO JP
+KE KG KH KI KM KN KP KR KW KY KZ
+LA LB LC LI LK LR LS LT LU LV LY
+MA MC MD ME MF MG MH MK ML MM MN MO MP MQ MR MS MT MU MV MW MX MY MZ
+NA NC NE NF NG NI NL NO NP NR NU NZ
+OM
+PA PE PF PG PH PK PL PM PN PR PS PT PW PY
+QA
+RE RO RS RU RW
+SA SB SC SD SE SG SH SI SJ SK SL SM SN SO SR SS ST SV SX SY SZ
+TC TD TF TG TH TJ TK TL TM TN TO TR TT TV TW TZ
+UA UG UM US UY UZ
+VA VC VE VG VI VN VU
+WF WS
+YE YT
+ZA ZM ZW
+`.trim().split(/\s+/)
+
+const countryOptions = computed(() => {
+  const displayNames = new Intl.DisplayNames([locale.value], { type: 'region' })
+  const collator = new Intl.Collator(locale.value)
+
+  return countryCodes
+    .map((code) => ({
+      code,
+      label: displayNames.of(code) || code,
+    }))
+    .sort((first, second) => collator.compare(first.label, second.label))
+})
+
+const filteredCountryOptions = computed(() => {
+  const query = form.country.trim().toLocaleLowerCase(locale.value)
+  if (!query) return countryOptions.value
+
+  return countryOptions.value.filter((option) => {
+    const searchableText = `${option.label} ${option.code}`.toLocaleLowerCase(locale.value)
+    return searchableText.includes(query)
+  })
+})
+
 function cleanInput(value: unknown) {
   return String(value)
     .replace(/[<>]/g, '')
@@ -181,6 +232,64 @@ function handleCategoryBlur() {
 function handleCategoryChange() {
   clearError('category')
   isCategoryOpen.value = false
+}
+
+function handleCountryFocus() {
+  isCountryOpen.value = true
+}
+
+function handleCountryInput() {
+  countryActiveIndex.value = -1
+  isCountryOpen.value = true
+  clearError('country')
+}
+
+function handleCountryKeydown(event: KeyboardEvent) {
+  const options = filteredCountryOptions.value
+
+  if (event.key === 'Escape') {
+    isCountryOpen.value = false
+    countryActiveIndex.value = -1
+    return
+  }
+
+  if (event.key === 'ArrowDown') {
+    event.preventDefault()
+    isCountryOpen.value = true
+    if (options.length) {
+      countryActiveIndex.value = Math.min(countryActiveIndex.value + 1, options.length - 1)
+    }
+    return
+  }
+
+  if (event.key === 'ArrowUp') {
+    event.preventDefault()
+    isCountryOpen.value = true
+    if (options.length) {
+      countryActiveIndex.value = Math.max(countryActiveIndex.value - 1, 0)
+    }
+    return
+  }
+
+  if (event.key === 'Enter' && isCountryOpen.value && countryActiveIndex.value >= 0) {
+    event.preventDefault()
+    const option = options[countryActiveIndex.value]
+    if (option) selectCountry(option.label)
+  }
+}
+
+function handleCountryBlur() {
+  window.setTimeout(() => {
+    isCountryOpen.value = false
+    countryActiveIndex.value = -1
+  }, 120)
+}
+
+function selectCountry(label: string) {
+  form.country = label
+  isCountryOpen.value = false
+  countryActiveIndex.value = -1
+  clearError('country')
 }
 
 function clearError(key: ContactFormKey) {
@@ -402,9 +511,49 @@ function resetForm() {
             <span v-if="errors.name" :id="errorId('name')" class="field-error" role="alert">{{ errors.name }}</span>
           </label>
 
-          <label for="contact-country">
-            {{ t('contact.country') }}
-            <input id="contact-country" v-model="form.country" type="text" name="country" maxlength="30" autocomplete="country-name" />
+          <label class="country-field" for="contact-country">
+            <span>{{ t('contact.country') }}</span>
+            <span class="country-combobox">
+              <input
+                id="contact-country"
+                v-model="form.country"
+                type="text"
+                name="country"
+                maxlength="80"
+                autocomplete="country-name"
+                role="combobox"
+                aria-autocomplete="list"
+                :aria-expanded="isCountryOpen"
+                aria-controls="contact-country-options"
+                @focus="handleCountryFocus"
+                @input="handleCountryInput"
+                @keydown="handleCountryKeydown"
+                @blur="handleCountryBlur"
+              />
+              <span
+                v-if="isCountryOpen"
+                id="contact-country-options"
+                class="country-options"
+                role="listbox"
+              >
+                <button
+                  v-for="(option, index) in filteredCountryOptions"
+                  :id="`contact-country-option-${option.code}`"
+                  :key="option.code"
+                  type="button"
+                  class="country-option"
+                  role="option"
+                  :aria-selected="countryActiveIndex === index"
+                  @mousedown.prevent
+                  @click="selectCountry(option.label)"
+                >
+                  {{ option.label }}
+                </button>
+                <span v-if="!filteredCountryOptions.length" class="country-options-empty">
+                  {{ form.country }}
+                </span>
+              </span>
+            </span>
           </label>
 
           <label for="contact-email">
