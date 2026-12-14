@@ -219,4 +219,6 @@ const specList = computed(() => currentItem.value?.specs || [])
 }
 </style>
 
-<style scoped src="~/assets/css/item.css"></style>
+<style scoped>
+@import url('~/assets/css/item.css');
+</style>

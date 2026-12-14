@@ -9,7 +9,7 @@ type RuntimeProcess = {
 const appBaseURL =
   (globalThis as RuntimeProcess).process?.env?.NUXT_APP_BASE_URL || '/'
 const siteUrl = 'https://rhymejoy.github.io/deing-sheng/'
-const i18nBaseUrl = 'https://rhymejoy.github.io'
+const i18nBaseUrl = new URL(siteUrl).origin
 const siteRoutes = [
   '/',
   '/about',
@@ -17,6 +17,11 @@ const siteRoutes = [
   '/contact',
   ...products.map(product => `/goods/${product.id}`),
 ]
+const localeCodes = ['zh-TW', 'zh-CN', 'en'] as const
+const localizedSiteRoutes = localeCodes.flatMap((locale) => {
+  const prefix = locale === 'zh-TW' ? '' : '/' + locale
+  return siteRoutes.map(route => route === '/' ? (prefix || '/') : prefix + route)
+})
 
 function getBuildDate() {
   const parts = new Intl.DateTimeFormat('en-CA', {
@@ -113,13 +118,13 @@ export default defineNuxtConfig({
 
   nitro: {
     prerender: {
-      routes: siteRoutes,
+      routes: localizedSiteRoutes,
       autoSubfolderIndex: false,
     },
   },
 
   sitemap: {
-    urls: siteRoutes,
+    urls: localizedSiteRoutes,
     zeroRuntime: true,
   },
 
@@ -145,7 +150,7 @@ export default defineNuxtConfig({
     ],
     defaultLocale: 'zh-TW',
     langDir: 'locales/',
-    strategy: 'no_prefix',
+    strategy: 'prefix_except_default',
     detectBrowserLanguage: false,
     compilation: {
       strictMessage: false,

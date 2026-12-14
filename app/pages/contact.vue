@@ -847,4 +847,6 @@ function resetForm() {
   </main>
 </template>
 
-<style src="~/assets/css/contact.css"></style>
+<style>
+@import url('~/assets/css/contact.css');
+</style>

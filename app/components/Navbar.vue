@@ -13,6 +13,7 @@ import { Languages, Palette } from 'lucide-vue-next'
 import {
   navigateTo,
   useLocalePath,
+  useSwitchLocalePath,
   usePublicAsset,
   useRoute,
 } from '#imports'
@@ -24,6 +25,7 @@ type RealTheme = 'light' | 'dark'
 const { t, locale } = useI18n()
 const route = useRoute()
 const localePath = useLocalePath()
+const switchLocalePath = useSwitchLocalePath()
 const publicAsset = usePublicAsset()
 
 defineOptions({
@@ -44,10 +46,7 @@ const mobileSettingOpen = ref<'language' | 'theme' | null>(null)
 const desktopSettingOpen = ref<'language' | 'theme' | null>(null)
 
 function withLang(path: string) {
-  const rawLang = route.query.lang
-  const lang = Array.isArray(rawLang) ? rawLang[0] : rawLang
-
-  return lang ? { path: localePath(path), query: { lang } } : localePath(path)
+  return localePath(path)
 }
 
 function closeMobileMenu() {
@@ -127,16 +126,13 @@ function handleThemeChange(event: Event) {
 }
 
 function switchLang(lang: LocaleCode) {
-  if (import.meta.client) {
-    localStorage.setItem('site-language', lang)
-  }
+  const query = { ...route.query }
+  delete query.lang
 
   void navigateTo({
-    path: route.path,
-    query: {
-      ...route.query,
-      lang,
-    },
+    path: switchLocalePath(lang),
+    query,
+    hash: route.hash,
   }, { replace: true })
 
   closeDesktopSettings()
@@ -537,4 +533,6 @@ onBeforeUnmount(() => {
   ></button>
 </template>
 
-<style scoped src="~/assets/css/navbar.css"></style>
+<style scoped>
+@import url('~/assets/css/navbar.css');
+</style>

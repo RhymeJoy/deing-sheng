@@ -243,4 +243,6 @@ function itemPath(item: GoodsListItem) {
   </main>
 </template>
 
-<style scoped src="~/assets/css/goods.css"></style>
+<style scoped>
+@import url('~/assets/css/goods.css');
+</style>
