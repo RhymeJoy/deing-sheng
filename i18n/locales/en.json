@@ -116,6 +116,10 @@
     "businessHoursSunday": "Sunday　Closed",
     "selectInquiry": "Select an inquiry type",
     "requiredHint": "Fields marked with * are required.",
+    "draftRestoreTitle": "Unsaved form found",
+    "draftRestoreMessage": "Would you like to restore your previous entries?",
+    "draftRestore": "Restore draft",
+    "draftClear": "Clear draft",
     "errorRequired": "Please complete this field.",
     "errorEmail": "Please enter a valid email address.",
     "errorTel": "Please enter a valid phone number.",
@@ -206,8 +210,6 @@
     "auto": "Auto Theme"
   },
   "settings": {
-    "textSize": "Text Size",
-    "button": "Settings",
     "title": "Website Settings",
     "close": "Close settings",
     "closeMenu": "Close menu",

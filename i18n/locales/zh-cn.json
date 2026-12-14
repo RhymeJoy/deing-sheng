@@ -116,6 +116,10 @@
     "businessHoursSunday": "周日　休息",
     "selectInquiry": "请选择咨询类型",
     "requiredHint": "标示 * 的栏位为必填项。",
+    "draftRestoreTitle": "发现未送出的表单",
+    "draftRestoreMessage": "要恢复上次填写的内容吗？",
+    "draftRestore": "恢复内容",
+    "draftClear": "清除草稿",
     "errorRequired": "请填写此栏位。",
     "errorEmail": "请输入有效的电子邮箱。",
     "errorTel": "请输入有效的电话号码。",
@@ -206,8 +210,6 @@
     "auto": "自动主题"
   },
   "settings": {
-    "textSize": "文字大小",
-    "button": "设置",
     "title": "网站设置",
     "close": "关闭设置",
     "closeMenu": "关闭菜单",
