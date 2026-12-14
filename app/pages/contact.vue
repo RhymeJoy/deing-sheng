@@ -1,11 +1,48 @@
 <script setup lang="ts">
-import { computed, nextTick, reactive, ref } from 'vue'
+import { computed, nextTick, onMounted, reactive, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { Clock3, Mail, MapPin, Phone, Printer } from 'lucide-vue-next'
 
 const { t, locale } = useI18n()
 
 const companyEmail = 'ds0978088119@gmail.com'
+const isTaiwanLocation = ref<boolean | null>(null)
+const isTaiwanTimeZone = ref<boolean | null>(null)
+const localeUsesDomesticPhone = computed(() => {
+  const currentLocale = locale.value.toLowerCase()
+  return currentLocale === 'zh-tw' || currentLocale === 'zh-hant'
+})
+const useDomesticPhone = computed(() => isTaiwanLocation.value
+  ?? isTaiwanTimeZone.value
+  ?? localeUsesDomesticPhone.value)
+
+function normalizeDomesticPhone(value: string) {
+  return value.replace(/^\+886-?/, '0')
+}
+
+const domesticPhone = computed(() => normalizeDomesticPhone(t('contact.info.tel')))
+const domesticFax = computed(() => normalizeDomesticPhone(t('contact.info.fax')))
+const displayedPhone = computed(() => {
+  if (useDomesticPhone.value) return domesticPhone.value
+
+  return `+886-${domesticPhone.value.replace(/^0/, '')}`
+})
+const displayedFax = computed(() => {
+  if (useDomesticPhone.value) return domesticFax.value
+
+  return `+886-${domesticFax.value.replace(/^0/, '')}`
+})
+const phoneHref = computed(() => `tel:${displayedPhone.value.replace(/[^0-9+]/g, '')}`)
 const formElement = ref<HTMLFormElement | null>(null)
+
+function isLocalOrPrivateHost(hostname: string) {
+  return hostname === 'localhost'
+    || hostname === '127.0.0.1'
+    || hostname === '::1'
+    || hostname.startsWith('10.')
+    || hostname.startsWith('192.168.')
+    || /^172\.(1[6-9]|2\d|3[01])\./.test(hostname)
+}
 const isSubmitting = ref(false)
 const isSubmitted = ref(false)
 const hasAttemptedSubmit = ref(false)
@@ -27,7 +64,46 @@ const fallbackBusinessHours = computed(() => [
   t('contact.businessHoursSunday'),
 ])
 
-const serviceHoursRows = fallbackBusinessHours
+const serviceHoursRows = computed(() => fallbackBusinessHours.value.map((hours) => {
+  const [day = '', ...timeParts] = hours.trim().split(/\s+/)
+  return {
+    day,
+    time: timeParts.join(' '),
+  }
+}))
+
+onMounted(async () => {
+  isTaiwanTimeZone.value = Intl.DateTimeFormat().resolvedOptions().timeZone === 'Asia/Taipei'
+
+  if (isLocalOrPrivateHost(window.location.hostname)) return
+
+  try {
+    const response = await fetch('https://ipapi.co/json/', {
+      headers: { Accept: 'application/json' },
+    })
+    if (!response.ok) return
+
+    const data = await response.json() as { country_code?: string }
+    if (data.country_code) {
+      isTaiwanLocation.value = data.country_code.toUpperCase() === 'TW'
+    }
+  } catch {
+    // Keep the timezone or locale fallback when GeoIP is unavailable.
+  }
+})
+
+onMounted(() => {
+  const savedDraft = localStorage.getItem(draftStorageKey)
+  draftPersistenceReady = true
+
+  if (savedDraft) {
+    showDraftDialog.value = true
+    nextTick(() => {
+      formElement.value?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+      draftDialogElement.value?.showModal()
+    })
+  }
+})
 
 function clamp(value: number, min: number, max: number) {
   return Math.min(Math.max(value, min), max)
@@ -48,30 +124,13 @@ function updateEyeTarget(target: EventTarget | null) {
   const eyeCenterX = eyeRect.left + eyeRect.width / 2
   const eyeCenterY = eyeRect.top + eyeSize / 2
   const targetRect = targetElement.getBoundingClientRect()
+  const targetCenterX = targetRect.left + targetRect.width / 2
+  const targetCenterY = targetRect.top + targetRect.height / 2
+  const horizontalRange = Math.max(480, document.documentElement.clientWidth * 0.65)
+  const verticalRange = Math.max(2400, document.documentElement.clientHeight * 1.8)
 
-  if (targetElement.matches('.info-card')) {
-    const targetCenterX = targetRect.left + targetRect.width / 2
-    const targetCenterY = targetRect.top + targetRect.height / 2
-
-    eyeOffsetX.value = clamp((targetCenterX - eyeCenterX) / 320, -1, 1)
-    eyeOffsetY.value = clamp((targetCenterY - eyeCenterY) / 480, -1.1, 1.1)
-    return
-  }
-
-  const formRect = formElement.value?.getBoundingClientRect()
-  if (!formRect) return
-
-  const formCenterX = formRect.left + formRect.width / 2
-  const formCenterY = formRect.top + formRect.height / 2
-  const fieldCenterX = targetRect.left + targetRect.width / 2
-  const fieldCenterY = targetRect.top + targetRect.height / 2
-  const boxGazeX = clamp((formCenterX - eyeCenterX) / 800, 0.25, 0.45)
-  const boxGazeY = clamp((formCenterY - eyeCenterY) / 900, -0.1, 0.3)
-  const fieldOffsetX = (fieldCenterX - formCenterX) / (formRect.width / 2)
-  const fieldOffsetY = (fieldCenterY - formCenterY) / (formRect.height / 2)
-
-  eyeOffsetX.value = clamp(boxGazeX + fieldOffsetX * 0.7, -1, 1)
-  eyeOffsetY.value = clamp(boxGazeY + fieldOffsetY * 1, -1.1, 1.1)
+  eyeOffsetX.value = clamp((targetCenterX - eyeCenterX) / horizontalRange, -0.85, 0.85)
+  eyeOffsetY.value = clamp(((targetCenterY - eyeCenterY) / verticalRange) * 3, -0.65, 3)
 }
 
 function handleFormFocusIn(event: FocusEvent) {
@@ -81,6 +140,25 @@ function handleFormFocusIn(event: FocusEvent) {
 }
 
 function handleFormFocusOut(event: FocusEvent) {
+  const target = event.target
+  if (target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement || target instanceof HTMLSelectElement) {
+    const field = target.name as DraftFormKey
+    if (draftFormKeys.includes(field)) {
+      const currentValue = form[field]
+      let hadSavedValue = false
+
+      try {
+        const savedDraft = localStorage.getItem(draftStorageKey)
+        const draft = savedDraft ? JSON.parse(savedDraft) as Partial<Record<DraftFormKey, unknown>> : {}
+        hadSavedValue = typeof draft[field] === 'string' && draft[field].trim().length > 0
+      } catch {
+        hadSavedValue = false
+      }
+
+      if (currentValue.trim() || hadSavedValue) persistDraft()
+    }
+  }
+
   const nextTarget = event.relatedTarget
   if (nextTarget instanceof Node && formElement.value?.contains(nextTarget)) return
 
@@ -123,6 +201,57 @@ const form = reactive({
 
 type ContactForm = typeof form
 type ContactFormKey = keyof ContactForm
+type DraftFormKey = Exclude<ContactFormKey, 'website'>
+
+const draftStorageKey = 'deing-sheng-contact-form-draft-v1'
+const draftFormKeys: DraftFormKey[] = ['company', 'name', 'country', 'email', 'address', 'tel', 'fax', 'category', 'subject', 'message']
+const showDraftDialog = ref(false)
+const draftDialogElement = ref<HTMLDialogElement | null>(null)
+let draftPersistenceReady = false
+
+function getDraftData() {
+  return draftFormKeys.reduce((draft, key) => {
+    draft[key] = form[key]
+    return draft
+  }, {} as Record<DraftFormKey, string>)
+}
+
+function persistDraft() {
+  if (!import.meta.client || !draftPersistenceReady) return
+
+  const draft = getDraftData()
+  if (Object.values(draft).some((value) => value.trim())) {
+    localStorage.setItem(draftStorageKey, JSON.stringify(draft))
+  } else {
+    localStorage.removeItem(draftStorageKey)
+  }
+}
+
+function closeDraftDialog() {
+  draftDialogElement.value?.close()
+  showDraftDialog.value = false
+}
+
+function restoreDraft() {
+  try {
+    const savedDraft = localStorage.getItem(draftStorageKey)
+    const draft = savedDraft ? JSON.parse(savedDraft) as Partial<Record<DraftFormKey, unknown>> : {}
+
+    draftFormKeys.forEach((key) => {
+      if (typeof draft[key] === 'string') form[key] = draft[key]
+    })
+  } catch {
+    localStorage.removeItem(draftStorageKey)
+  }
+
+  closeDraftDialog()
+  persistDraft()
+}
+
+function clearDraft() {
+  localStorage.removeItem(draftStorageKey)
+  closeDraftDialog()
+}
 
 type InquiryValue = 'product' | 'cooperation' | 'quote' | 'other'
 
@@ -162,13 +291,18 @@ ZA ZM ZW
 `.trim().split(/\s+/)
 
 const countryOptions = computed(() => {
+  const searchLocales = ['zh-TW', 'zh-CN', 'en']
   const displayNames = new Intl.DisplayNames([locale.value], { type: 'region' })
+  const searchDisplayNames = searchLocales.map((language) => new Intl.DisplayNames([language], { type: 'region' }))
   const collator = new Intl.Collator(locale.value)
 
   return countryCodes
     .map((code) => ({
       code,
       label: displayNames.of(code) || code,
+      aliases: searchDisplayNames
+        .map((names) => names.of(code))
+        .filter((name): name is string => Boolean(name)),
     }))
     .sort((first, second) => collator.compare(first.label, second.label))
 })
@@ -178,7 +312,9 @@ const filteredCountryOptions = computed(() => {
   if (!query) return countryOptions.value
 
   return countryOptions.value.filter((option) => {
-    const searchableText = `${option.label} ${option.code}`.toLocaleLowerCase(locale.value)
+    const searchableText = [option.label, option.code, ...option.aliases]
+      .join(' ')
+      .toLocaleLowerCase(locale.value)
     return searchableText.includes(query)
   })
 })
@@ -193,7 +329,19 @@ function cleanInput(value: unknown) {
 }
 
 function normalizePhone(value: string) {
-  return value.replace(/[^0-9+()\s-]/g, '').slice(0, 40)
+  let digitCount = 0
+
+  return value
+    .replace(/[^0-9+()\s-]/g, '')
+    .slice(0, 40)
+    .split('')
+    .filter((character) => {
+      if (!/\d/.test(character)) return true
+      if (digitCount >= 20) return false
+      digitCount += 1
+      return true
+    })
+    .join('')
 }
 
 function normalizeEmail(value: string) {
@@ -236,12 +384,24 @@ function handleCategoryChange() {
 
 function handleCountryFocus() {
   isCountryOpen.value = true
+  countryActiveIndex.value = -1
 }
 
 function handleCountryInput() {
-  countryActiveIndex.value = -1
   isCountryOpen.value = true
+  countryActiveIndex.value = -1
   clearError('country')
+}
+
+function scrollActiveCountryOptionIntoView() {
+  nextTick(() => {
+    const option = filteredCountryOptions.value[countryActiveIndex.value]
+    if (!option) return
+
+    document
+      .getElementById(`contact-country-option-${option.code}`)
+      ?.scrollIntoView({ block: 'nearest' })
+  })
 }
 
 function handleCountryKeydown(event: KeyboardEvent) {
@@ -258,6 +418,7 @@ function handleCountryKeydown(event: KeyboardEvent) {
     isCountryOpen.value = true
     if (options.length) {
       countryActiveIndex.value = Math.min(countryActiveIndex.value + 1, options.length - 1)
+      scrollActiveCountryOptionIntoView()
     }
     return
   }
@@ -267,6 +428,7 @@ function handleCountryKeydown(event: KeyboardEvent) {
     isCountryOpen.value = true
     if (options.length) {
       countryActiveIndex.value = Math.max(countryActiveIndex.value - 1, 0)
+      scrollActiveCountryOptionIntoView()
     }
     return
   }
@@ -303,7 +465,7 @@ function errorId(key: ContactFormKey) {
 function validateForm() {
   Object.keys(errors).forEach((key) => delete errors[key as ContactFormKey])
 
-  const requiredFields: ContactFormKey[] = ['name', 'email', 'tel', 'category', 'subject', 'message']
+  const requiredFields: ContactFormKey[] = ['name', 'country', 'email', 'tel', 'category', 'subject', 'message']
 
   requiredFields.forEach((key) => {
     if (!cleanInput(form[key])) {
@@ -315,7 +477,7 @@ function validateForm() {
     errors.email = t('contact.errorEmail')
   }
 
-  if (form.tel && form.tel.replace(/\D/g, '').length < 7) {
+  if (form.tel && form.tel.replace(/\D/g, '').length > 20) {
     errors.tel = t('contact.errorTel')
   }
 
@@ -373,6 +535,7 @@ function submitForm() {
   window.setTimeout(() => {
     isSubmitting.value = false
     isSubmitted.value = true
+    localStorage.removeItem(draftStorageKey)
   }, 450)
 }
 
@@ -388,11 +551,23 @@ function resetForm() {
 </script>
 
 <template>
-  <div class="contact-atmosphere" aria-hidden="true">
-    <span class="contact-atmosphere__orb contact-atmosphere__orb--one"></span>
-    <span class="contact-atmosphere__orb contact-atmosphere__orb--two"></span>
-  </div>
   <main class="contact-page">
+    <div class="contact-atmosphere" aria-hidden="true">
+      <span class="contact-atmosphere__orb contact-atmosphere__orb--one"></span>
+      <span class="contact-atmosphere__orb contact-atmosphere__orb--two"></span>
+    </div>
+    <dialog v-if="showDraftDialog" ref="draftDialogElement" class="contact-draft-dialog" @cancel.prevent>
+        <h2 id="contact-draft-title">{{ t('contact.draftRestoreTitle') }}</h2>
+        <p>{{ t('contact.draftRestoreMessage') }}</p>
+        <div class="contact-draft-actions">
+          <button type="button" class="contact-draft-button contact-draft-button--secondary" @click="clearDraft">
+            {{ t('contact.draftClear') }}
+          </button>
+          <button type="button" class="contact-draft-button" @click="restoreDraft">
+            {{ t('contact.draftRestore') }}
+          </button>
+        </div>
+    </dialog>
     <section class="contact-layout" :aria-label="t('contact.infoTitle')">
       <aside
         ref="eyeElement"
@@ -416,14 +591,14 @@ function resetForm() {
         </span>
 
         <div class="contact-info-intro">
-          <span class="contact-kicker">{{ t('contact.infoTitle') }}</span>
+          <span style="margin-top: .9em;" class="contact-kicker">{{ t('contact.infoTitle') }}</span>
           <h2 id="contact-info-title">{{ t('contact.headline') }}</h2>
           <p>{{ t('home.aboutDesc') }}</p>
         </div>
 
         <div class="contact-info-cards">
           <article class="info-card" @mouseenter="handleInfoCardEnter" @mouseleave="handleInfoCardLeave">
-            <span class="info-card-icon" aria-hidden="true">↗</span>
+            <span class="info-card-icon"><Mail class="info-card-symbol" :size="18" :stroke-width="1.8" aria-hidden="true" /></span>
             <div>
               <h3>{{ t('contact.infoEmail') }}</h3>
               <a :href="`mailto:${companyEmail}`">{{ companyEmail }}</a>
@@ -431,23 +606,23 @@ function resetForm() {
           </article>
 
           <article class="info-card" @mouseenter="handleInfoCardEnter" @mouseleave="handleInfoCardLeave">
-            <span class="info-card-icon" aria-hidden="true">☎</span>
+            <span class="info-card-icon"><Phone class="info-card-symbol" :size="18" :stroke-width="1.8" aria-hidden="true" /></span>
             <div>
               <h3>{{ t('contact.infoTel') }}</h3>
-              <a :href="`tel:${t('contact.info.tel').replace(/[^0-9+]/g, '')}`">{{ t('contact.info.tel') }}</a>
+              <a :href="phoneHref">{{ displayedPhone }}</a>
             </div>
           </article>
 
           <article class="info-card" @mouseenter="handleInfoCardEnter" @mouseleave="handleInfoCardLeave">
-            <span class="info-card-icon" aria-hidden="true">＋</span>
+            <span class="info-card-icon"><Printer class="info-card-symbol" :size="18" :stroke-width="1.8" aria-hidden="true" /></span>
             <div>
               <h3>{{ t('contact.infoFax') }}</h3>
-              <p>{{ t('contact.info.fax') }}</p>
+              <p>{{ displayedFax }}</p>
             </div>
           </article>
 
           <article class="info-card info-card-address" @mouseenter="handleInfoCardEnter" @mouseleave="handleInfoCardLeave">
-            <span class="info-card-icon" aria-hidden="true">⌖</span>
+            <span class="info-card-icon"><MapPin class="info-card-symbol" :size="18" :stroke-width="1.8" aria-hidden="true" /></span>
             <div>
               <h3>{{ t('contact.infoAddress') }}</h3>
               <p>{{ t('contact.info.address') }}</p>
@@ -455,11 +630,14 @@ function resetForm() {
           </article>
 
           <article class="info-card" @mouseenter="handleInfoCardEnter" @mouseleave="handleInfoCardLeave">
-            <span class="info-card-icon" aria-hidden="true">◷</span>
+            <span class="info-card-icon"><Clock3 class="info-card-symbol" :size="18" :stroke-width="1.8" aria-hidden="true" /></span>
             <div>
               <h3>{{ t('contact.serviceHours') }}</h3>
               <p class="business-hours-list">
-                <span v-for="(hours, index) in serviceHoursRows" :key="`${index}-${hours}`" class="business-hours-row">{{ hours }}</span>
+                <span v-for="(hours, index) in serviceHoursRows" :key="`${index}-${hours.day}`" class="business-hours-row">
+                  <span class="business-hours-day">{{ hours.day }}</span>
+                  <span class="business-hours-time">{{ hours.time }}</span>
+                </span>
               </p>
             </div>
           </article>
@@ -512,7 +690,15 @@ function resetForm() {
           </label>
 
           <label class="country-field" for="contact-country">
-            <span>{{ t('contact.country') }}</span>
+            <span class="field-label">
+              {{ t('contact.country') }}
+              <span
+                class="select-arrow country-select-arrow"
+                :class="{ 'select-arrow--open': isCountryOpen }"
+                aria-hidden="true"
+              ></span>
+              <span class="required-mark" aria-hidden="true">*</span>
+            </span>
             <span class="country-combobox">
               <input
                 id="contact-country"
@@ -525,6 +711,10 @@ function resetForm() {
                 aria-autocomplete="list"
                 :aria-expanded="isCountryOpen"
                 aria-controls="contact-country-options"
+                required
+                aria-required="true"
+                :aria-invalid="Boolean(errors.country)"
+                :aria-describedby="errors.country ? errorId('country') : undefined"
                 @focus="handleCountryFocus"
                 @input="handleCountryInput"
                 @keydown="handleCountryKeydown"
@@ -554,6 +744,7 @@ function resetForm() {
                 </span>
               </span>
             </span>
+            <span v-if="errors.country" :id="errorId('country')" class="field-error" role="alert">{{ errors.country }}</span>
           </label>
 
           <label for="contact-email">
@@ -571,7 +762,7 @@ function resetForm() {
             <span>
               {{ t('contact.tel') }} <span class="required-mark" aria-hidden="true">*</span>
             </span>
-            <input id="contact-tel" v-model="form.tel" type="tel" name="tel" maxlength="40" inputmode="tel" autocomplete="tel" pattern="[0-9+()\s-]{7,40}" required aria-required="true" :aria-invalid="Boolean(errors.tel)" :aria-describedby="errors.tel ? errorId('tel') : undefined" @input="handlePhoneInput('tel')" />
+            <input id="contact-tel" v-model="form.tel" type="tel" name="tel" maxlength="40" inputmode="tel" autocomplete="tel" pattern="[0-9+()\s-]{1,40}" required aria-required="true" :aria-invalid="Boolean(errors.tel)" :aria-describedby="errors.tel ? errorId('tel') : undefined" @input="handlePhoneInput('tel')" />
             <span v-if="errors.tel" :id="errorId('tel')" class="field-error" role="alert">{{ errors.tel }}</span>
           </label>
 

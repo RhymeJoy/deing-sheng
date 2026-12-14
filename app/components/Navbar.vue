@@ -2,12 +2,14 @@
 import {
   onMounted,
   onBeforeUnmount,
+  nextTick,
   watch,
   ref,
   computed,
 } from 'vue'
 
 import { useI18n } from 'vue-i18n'
+import { Languages, Palette } from 'lucide-vue-next'
 import {
   navigateTo,
   useLocalePath,
@@ -38,40 +40,8 @@ const navLinks = computed(() => [
 ])
 
 const mobileMenuOpen = ref(false)
-const mobileSettingsOpen = ref(false)
-const desktopSettingsOpen = ref(false)
-const TEXT_SCALE_KEY = 'site-text-scale'
-
-function normalizeTextScale(value: string | null) {
-  if (value === null) return 100
-
-  const numeric = Number(value)
-
-  if (!Number.isFinite(numeric)) return 100
-
-  return Math.min(150, Math.max(75, Math.round(numeric)))
-}
-
-const savedTextScale = import.meta.client
-  ? localStorage.getItem(TEXT_SCALE_KEY)
-  : null
-
-const textScale = ref(normalizeTextScale(savedTextScale))
-
-function applyTextScale(value: number) {
-  const nextScale = normalizeTextScale(String(value))
-
-  textScale.value = nextScale
-
-  if (!import.meta.client) return
-
-  document.documentElement.style.setProperty('--site-font-scale', String(nextScale / 100))
-  localStorage.setItem(TEXT_SCALE_KEY, String(nextScale))
-}
-
-function handleTextScaleInput(event: Event) {
-  applyTextScale(Number((event.target as HTMLInputElement).value))
-}
+const mobileSettingOpen = ref<'language' | 'theme' | null>(null)
+const desktopSettingOpen = ref<'language' | 'theme' | null>(null)
 
 function withLang(path: string) {
   const rawLang = route.query.lang
@@ -82,18 +52,31 @@ function withLang(path: string) {
 
 function closeMobileMenu() {
   mobileMenuOpen.value = false
-  mobileSettingsOpen.value = false
+  mobileSettingOpen.value = null
 }
 
 function closeDesktopSettings() {
-  desktopSettingsOpen.value = false
+  desktopSettingOpen.value = null
+}
+
+function toggleMobileSetting(setting: 'language' | 'theme') {
+  mobileSettingOpen.value = mobileSettingOpen.value === setting ? null : setting
+}
+
+async function openDesktopSetting(setting: 'language' | 'theme') {
+  desktopSettingOpen.value = desktopSettingOpen.value === setting ? null : setting
+  if (!desktopSettingOpen.value) return
+
+  await nextTick()
+  const select = document.getElementById(setting === 'language' ? 'desktopLangSelect' : 'desktopThemeSelect')
+  select?.focus()
 }
 
 watch(mobileMenuOpen, (open) => {
   document.body.classList.toggle('navPanel-visible', open)
 
   if (!open) {
-    mobileSettingsOpen.value = false
+    mobileSettingOpen.value = null
   }
 })
 
@@ -218,8 +201,6 @@ function updateHeaderVisibility() {
 
 onMounted(() => {
   document.documentElement.lang = locale.value
-  applyTextScale(textScale.value)
-
   applyTheme(theme.value)
 
   mediaQuery = window.matchMedia('(prefers-color-scheme: dark)')
@@ -318,19 +299,30 @@ onBeforeUnmount(() => {
               {{ link.label }}
             </NuxtLink>
 
-            <div id="nav-tools">
+            <div class="nav-quick-controls" role="group" :aria-label="t('settings.title')">
               <button
-                class="desktop-settings-btn"
+                class="nav-quick-control"
                 type="button"
-                :aria-expanded="desktopSettingsOpen"
+                :aria-label="t('settings.theme')"
+                :title="t('settings.theme')"
+                aria-haspopup="dialog"
+                :aria-expanded="desktopSettingOpen === 'theme'"
                 aria-controls="desktopSettingsDialog"
-                @click="desktopSettingsOpen = true"
+                @click="openDesktopSetting('theme')"
               >
-                <span class="desktop-settings-icon">⚙</span>
-
-                <span>
-                  {{ t('settings.button') }}
-                </span>
+                <Palette :size="18" :stroke-width="1.9" aria-hidden="true" />
+              </button>
+              <button
+                class="nav-quick-control"
+                type="button"
+                :aria-label="t('settings.language')"
+                :title="t('settings.language')"
+                aria-haspopup="dialog"
+                :aria-expanded="desktopSettingOpen === 'language'"
+                aria-controls="desktopSettingsDialog"
+                @click="openDesktopSetting('language')"
+              >
+                <Languages :size="18" :stroke-width="1.9" aria-hidden="true" />
               </button>
             </div>
           </nav>
@@ -341,7 +333,7 @@ onBeforeUnmount(() => {
 
   <Transition name="settings-fade">
     <button
-      v-if="desktopSettingsOpen"
+      v-if="desktopSettingOpen"
       class="settings-dialog-backdrop"
       type="button"
       :aria-label="t('settings.close')"
@@ -351,7 +343,7 @@ onBeforeUnmount(() => {
 
   <Transition name="settings-pop">
     <div
-      v-if="desktopSettingsOpen"
+      v-if="desktopSettingOpen"
       id="desktopSettingsDialog"
       class="settings-dialog"
       role="dialog"
@@ -359,7 +351,7 @@ onBeforeUnmount(() => {
     >
       <div class="settings-dialog-header">
         <h2>
-          {{ t('settings.title') }}
+          {{ t(desktopSettingOpen === 'language' ? 'settings.language' : 'settings.theme') }}
         </h2>
 
         <button
@@ -373,13 +365,10 @@ onBeforeUnmount(() => {
       </div>
 
       <div class="settings-dialog-body">
-        <div class="setting-row">
-          <label for="desktopLangSelect">
-            {{ t('settings.language') }}
-          </label>
-
+        <div v-if="desktopSettingOpen === 'language'" class="setting-row">
           <select
             id="desktopLangSelect"
+            :aria-label="t('settings.language')"
             :value="currentLang"
             @change="handleLangChange"
           >
@@ -397,13 +386,10 @@ onBeforeUnmount(() => {
           </select>
         </div>
 
-        <div class="setting-row">
-          <label for="desktopThemeSelect">
-            {{ t('settings.theme') }}
-          </label>
-
+        <div v-else class="setting-row">
           <select
             id="desktopThemeSelect"
+            :aria-label="t('settings.theme')"
             :value="theme"
             @change="handleThemeChange"
           >
@@ -420,29 +406,6 @@ onBeforeUnmount(() => {
             </option>
           </select>
         </div>
-        <div class="setting-row">
-          <label for="desktopTextScale">
-            {{ t('settings.textSize') }}
-          </label>
-
-          <div class="text-scale-control">
-            <input
-              id="desktopTextScale"
-              type="range"
-              min="75"
-              max="150"
-              step="1"
-              :value="textScale"
-              :aria-valuenow="textScale"
-              @input="handleTextScaleInput"
-            />
-
-            <output class="text-scale-value" for="desktopTextScale">
-              {{ textScale }}%
-            </output>
-          </div>
-        </div>
-
       </div>
     </div>
   </Transition>
@@ -471,98 +434,87 @@ onBeforeUnmount(() => {
 
   <div id="navPanel">
     <div class="nav-panel-topbar">
-      <button
-        class="nav-settings-btn"
-        type="button"
-        :aria-label="t('settings.button')"
-        :title="t('settings.button')"
-        :class="{ active: mobileSettingsOpen }"
-        @click="mobileSettingsOpen = !mobileSettingsOpen"
-      >
-        <span class="nav-settings-icon">⚙</span>
-
-        <span class="nav-settings-text">
-          {{ t('settings.button') }}
-        </span>
-      </button>
+      <div class="mobile-quick-controls" role="group" :aria-label="t('settings.title')">
+        <button
+          class="mobile-quick-control"
+          type="button"
+          :aria-label="t('settings.theme')"
+          :aria-expanded="mobileSettingOpen === 'theme'"
+          @click="toggleMobileSetting('theme')"
+        >
+          <Palette :size="18" :stroke-width="1.9" aria-hidden="true" />
+          <span>{{ t('settings.theme') }}</span>
+        </button>
+        <button
+          class="mobile-quick-control"
+          type="button"
+          :aria-label="t('settings.language')"
+          :aria-expanded="mobileSettingOpen === 'language'"
+          @click="toggleMobileSetting('language')"
+        >
+          <Languages :size="18" :stroke-width="1.9" aria-hidden="true" />
+          <span>{{ t('settings.language') }}</span>
+        </button>
+      </div>
     </div>
 
-    <Transition name="mobile-settings">
+    <Transition name="mobile-settings" mode="out-in">
       <div
-        v-if="mobileSettingsOpen"
-        class="mobile-nav-tools"
+        v-if="mobileSettingOpen"
+        :key="mobileSettingOpen"
+        class="mobile-settings-shell"
       >
-        <div class="mobile-setting-group">
-          <label>
-            {{ t('settings.language') }}
-          </label>
+        <div class="mobile-nav-tools">
+          <div v-if="mobileSettingOpen === 'language'" class="mobile-setting-group">
+            <label>
+              {{ t('settings.language') }}
+            </label>
 
-          <select
-            :value="currentLang"
-            @change="handleLangChange"
-          >
-            <option value="zh-TW">
-              繁體中文
-            </option>
+            <select
+              :value="currentLang"
+              @change="handleLangChange"
+            >
+              <option value="zh-TW">
+                繁體中文
+              </option>
 
-            <option value="zh-CN">
-              简体中文
-            </option>
+              <option value="zh-CN">
+                简体中文
+              </option>
 
-            <option value="en">
-              English
-            </option>
-          </select>
-        </div>
+              <option value="en">
+                English
+              </option>
+            </select>
+          </div>
 
-        <div class="mobile-setting-group">
-          <label>
-            {{ t('settings.theme') }}
-          </label>
+          <div v-else class="mobile-setting-group">
+            <label>
+              {{ t('settings.theme') }}
+            </label>
 
-          <select
-            :value="theme"
-            @change="handleThemeChange"
-          >
-            <option value="light">
-              {{ t('settings.light') }}
-            </option>
+            <select
+              :value="theme"
+              @change="handleThemeChange"
+            >
+              <option value="light">
+                {{ t('settings.light') }}
+              </option>
 
-            <option value="dark">
-              {{ t('settings.dark') }}
-            </option>
+              <option value="dark">
+                {{ t('settings.dark') }}
+              </option>
 
-            <option value="system">
-              {{ t('settings.system') }}
-            </option>
-          </select>
-        </div>
-        <div class="mobile-setting-group">
-          <label for="mobileTextScale">
-            {{ t('settings.textSize') }}
-          </label>
-
-          <div class="text-scale-control">
-            <input
-              id="mobileTextScale"
-              type="range"
-              min="75"
-              max="150"
-              step="1"
-              :value="textScale"
-              :aria-valuenow="textScale"
-              @input="handleTextScaleInput"
-            />
-
-            <output class="text-scale-value" for="mobileTextScale">
-              {{ textScale }}%
-            </output>
+              <option value="system">
+                {{ t('settings.system') }}
+              </option>
+            </select>
           </div>
         </div>
-
       </div>
     </Transition>
 
+    <div class="mobile-nav-label">導覽列</div>
     <nav>
       <NuxtLink
         v-for="link in navLinks"

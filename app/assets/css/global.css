@@ -106,7 +106,7 @@ section {
 }
 
 html {
-  font-size: calc(16px * var(--site-font-scale, 1));
+  font-size: 16px;
   box-sizing: border-box;
   scroll-behavior: smooth;
   scrollbar-width: auto;
@@ -176,7 +176,7 @@ body {
   -webkit-text-size-adjust: none;
   background: linear-gradient(180deg, #f8fafc 0%, #eef4fb 100%);
   color: #1e293b;
-  font-size: calc(13.5pt * var(--site-font-scale, 1));
+  font-size: 13.5pt;
   font-family: 'LXGW WenKai TC', 'Microsoft JhengHei', sans-serif;
   line-height: 1.85em;
   font-weight: 400;
@@ -186,7 +186,7 @@ input,
 textarea,
 select {
   color: #1e293b;
-  font-size: calc(13.5pt * var(--site-font-scale, 1));
+  font-size: 13.5pt;
   font-family: 'LXGW WenKai TC', 'Microsoft JhengHei', sans-serif;
   line-height: 1.85em;
   font-weight: 400;
@@ -1100,7 +1100,7 @@ img {
   input,
   textarea,
   select {
-    font-size: calc(12.5pt * var(--site-font-scale, 1));
+    font-size: 12.5pt;
     line-height: 1.65em;
   }
 
@@ -1320,8 +1320,10 @@ img {
   transform: translateY(-2px);
 }
 
-#mobileHamburger:hover {
-  transform: rotate(-4deg) scale(1.05);
+@media (hover: hover) and (pointer: fine) {
+  #mobileHamburger:hover {
+    transform: rotate(-4deg) scale(1.05);
+  }
 }
 
 #navPanel a,
