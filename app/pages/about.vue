@@ -1235,4 +1235,6 @@ onBeforeUnmount(() => {
   </main>
 </template>
 
-<style src="~/assets/css/about.css"></style>
+<style>
+@import url('~/assets/css/about.css');
+</style>

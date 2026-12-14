@@ -1,10 +1,11 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { navigateTo, useLocalePath, useRoute } from '#imports'
+import { navigateTo, useLocalePath, useRoute, useSwitchLocalePath } from '#imports'
 
 const { t, locale } = useI18n()
 const localePath = useLocalePath()
+const switchLocalePath = useSwitchLocalePath()
 const route = useRoute()
 
 defineOptions({
@@ -30,10 +31,7 @@ const copyrightYear = computed(() => {
 })
 
 function withLanguage(path: string) {
-  const rawLang = route.query.lang
-  const lang = Array.isArray(rawLang) ? rawLang[0] : rawLang
-
-  return lang ? { path: localePath(path), query: { lang } } : localePath(path)
+  return localePath(path)
 }
 
 const phoneHref = computed(() => {
@@ -165,16 +163,13 @@ const languageOptions = [
 ] as const
 
 async function switchLanguage(code: typeof languageOptions[number]['code']) {
-  if (import.meta.client) {
-    localStorage.setItem('site-language', code)
-  }
+  const query = { ...route.query }
+  delete query.lang
 
   await navigateTo({
-    path: route.path,
-    query: {
-      ...route.query,
-      lang: code,
-    },
+    path: switchLocalePath(code),
+    query,
+    hash: route.hash,
   }, { replace: true })
 }
 </script>
@@ -308,4 +303,6 @@ async function switchLanguage(code: typeof languageOptions[number]['code']) {
   </Teleport>
 </template>
 
-<style src="~/assets/css/footer.css"></style>
+<style>
+@import url('~/assets/css/footer.css');
+</style>

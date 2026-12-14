@@ -8,6 +8,7 @@ import { localizedText as resolveLocalizedText } from '~/utils/localization'
 
 const DEFAULT_IMAGE = '/img/banner.jpg'
 const SITE_URL = 'https://rhymejoy.github.io/deing-sheng/'
+const SEO_LOCALES: LocaleCode[] = ['zh-TW', 'zh-CN', 'en']
 
 export function usePageSeo() {
   const route = useRoute()
@@ -36,12 +37,33 @@ export function usePageSeo() {
   const siteName = computed(() => t('company.name'))
   const title = computed(() => pageTitle.value.includes(siteName.value) ? pageTitle.value : `${pageTitle.value} | ${siteName.value}`)
   const description = computed(() => isProductPage.value ? resolveLocalizedText(product.value?.desc, currentLocale.value) : t('home.banner'))
-  const pageUrl = computed(() => new URL((route.fullPath || '/').replace(/^\/+/, ''), SITE_URL).toString())
+
+  function localizedPageUrl(targetLocale: LocaleCode) {
+    const localePath = localizedRoutePath.value.replace(/^\/+/, '')
+    const path = [targetLocale === 'zh-TW' ? '' : targetLocale, localePath]
+      .filter(Boolean)
+      .join('/')
+    return new URL(path || '.', SITE_URL).toString()
+  }
+
+  const pageUrl = computed(() => localizedPageUrl(currentLocale.value))
   const imageUrl = computed(() => new URL((product.value?.image || DEFAULT_IMAGE).replace(/^\/+/, ''), SITE_URL).toString())
 
   useHead({
     htmlAttrs: { lang: () => currentLocale.value },
-    link: [{ rel: 'canonical', href: () => pageUrl.value }],
+    link: [
+      { rel: 'canonical', href: () => pageUrl.value },
+      ...SEO_LOCALES.map(targetLocale => ({
+        rel: 'alternate',
+        hreflang: targetLocale,
+        href: () => localizedPageUrl(targetLocale),
+      })),
+      {
+        rel: 'alternate',
+        hreflang: 'x-default',
+        href: () => localizedPageUrl('zh-TW'),
+      },
+    ],
   })
 
   useSeoMeta({
