@@ -41,15 +41,41 @@ function getBrowserLocale(): LocaleCode {
 
 export default defineNuxtRouteMiddleware(async (to) => {
   const { $i18n } = useNuxtApp()
+  const renderedLocale = useState<LocaleCode>('rendered-locale', () => 'zh-TW')
+  const hydrationComplete = useState('locale-hydration-complete', () => false)
+  const localeCookie = useCookie<LocaleCode | null>(localeStorageKey, {
+    maxAge: 60 * 60 * 24 * 365,
+    sameSite: 'lax',
+  })
   const rawLang = to.query.lang
   const lang = Array.isArray(rawLang) ? rawLang[0] : rawLang
-  const nextLocale = isLocaleCode(lang)
-    ? lang
-    : getStoredLocale() ?? getBrowserLocale()
+  let nextLocale: LocaleCode
+
+  if (import.meta.server) {
+    nextLocale = isLocaleCode(lang)
+      ? lang
+      : isLocaleCode(localeCookie.value)
+        ? localeCookie.value
+        : 'zh-TW'
+    renderedLocale.value = nextLocale
+  } else if (!hydrationComplete.value) {
+    // Hydrate with the locale used by the server-rendered HTML. The saved
+    // browser preference is applied after hydration in App.vue.
+    nextLocale = renderedLocale.value
+  } else {
+    nextLocale = isLocaleCode(lang)
+      ? lang
+      : isLocaleCode(localeCookie.value)
+        ? localeCookie.value
+        : getStoredLocale() ?? getBrowserLocale()
+  }
 
   await $i18n.setLocale(nextLocale)
+  if (import.meta.client && hydrationComplete.value) {
+    localeCookie.value = nextLocale
+  }
 
-  if (typeof rawLang !== 'string' || rawLang !== nextLocale) {
+  if (import.meta.client && hydrationComplete.value && (typeof rawLang !== 'string' || rawLang !== nextLocale)) {
     return navigateTo({
       path: to.path,
       query: {

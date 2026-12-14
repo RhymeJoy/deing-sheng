@@ -223,7 +223,7 @@ function itemPath(item: GoodsListItem) {
           <NuxtLink v-for="item in visibleItems" :key="item.id" class="goods-item-card" :to="localePath(itemPath(item))">
             <div class="goods-product-thumb">
               <span v-if="item.hot" class="goods-sale-badge">HOT</span>
-              <img v-if="item.image" :src="publicAsset(item.image)" :alt="text(item.name)" class="goods-thumb-image">
+              <img v-if="item.image" :src="publicAsset(item.image)" :alt="text(item.name)" class="goods-thumb-image" loading="lazy" decoding="async">
               <div v-else class="goods-thumb-placeholder"><span class="goods-placeholder-device"></span></div>
             </div>
             <div class="goods-card-body">

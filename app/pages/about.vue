@@ -1,9 +1,8 @@
 <script setup lang="ts">
 import { onMounted, onBeforeUnmount, ref, nextTick, watch, computed } from 'vue'
 import { useI18n } from 'vue-i18n'
-import L from 'leaflet'
-import 'leaflet/dist/leaflet.css'
 import { usePublicAsset, useRuntimeConfig } from '#imports'
+import type * as Leaflet from 'leaflet'
 
 const { t, tm, rt, locale } = useI18n()
 const runtimeConfig = useRuntimeConfig()
@@ -298,6 +297,7 @@ onBeforeUnmount(() => {
 })
 
 let map = null
+let L: typeof import('leaflet') | null = null
 let rafId = null
 let items = []
 let resizeHandler = null
@@ -533,12 +533,17 @@ function refreshCountryBorders() {
 }
 
 function createLabelIcon(key) {
-  return L.divIcon({
+  return getLeaflet().divIcon({
     className: 'map-label-anchor',
     html: `<div class="map-label">${t(`about.map.${key}`)}</div>`,
     iconSize: [1, 1],
     iconAnchor: [0, 0],
   })
+}
+
+function getLeaflet(): typeof import('leaflet') {
+  if (!L) throw new Error('Leaflet has not been initialized')
+  return L
 }
 
 function refreshLabels() {
@@ -652,7 +657,7 @@ async function addSvgWorldMap(bounds) {
       [bounds[1][0], bounds[1][1] + offset],
     ]
 
-    L.svgOverlay(svg, overlayBounds, {
+    getLeaflet().svgOverlay(svg, overlayBounds, {
       interactive: true,
     }).addTo(map)
   })
@@ -759,10 +764,10 @@ function createRegionItems() {
   items = []
 
   regions.forEach((region) => {
-    const pointLatLng = L.latLng(region.point[0], region.point[1])
-    const baseLabelLatLng = L.latLng(region.label[0], region.label[1])
+    const pointLatLng = getLeaflet().latLng(region.point[0], region.point[1])
+    const baseLabelLatLng = getLeaflet().latLng(region.label[0], region.label[1])
 
-    const point = L.circleMarker(pointLatLng, {
+    const point = getLeaflet().circleMarker(pointLatLng, {
       radius: 4,
       color: cssVar('--map-point'),
       fillColor: cssVar('--map-point'),
@@ -770,7 +775,7 @@ function createRegionItems() {
       weight: 1,
     }).addTo(map)
 
-    const line = L.polyline([pointLatLng, baseLabelLatLng], {
+    const line = getLeaflet().polyline([pointLatLng, baseLabelLatLng], {
       color: cssVar('--map-line'),
       weight: labelLineConfig.weight,
       opacity: labelLineConfig.opacity,
@@ -780,7 +785,7 @@ function createRegionItems() {
       className: 'label-polyline',
     }).addTo(map)
 
-    const marker = L.marker(baseLabelLatLng, {
+    const marker = getLeaflet().marker(baseLabelLatLng, {
       interactive: true,
       icon: createLabelIcon(region.key),
     }).addTo(map)
@@ -856,7 +861,7 @@ function startLabelAnimation() {
 
     const labelHeight = labelRect?.height || lineConfig.fallbackLabelHeight
 
-    const clampedContainerPoint = L.point(
+    const clampedContainerPoint = getLeaflet().point(
       clampAxis(containerPoint.x, boundsPadding.left, mapSize.x - boundsPadding.right - labelWidth),
       clampAxis(
         containerPoint.y,
@@ -891,7 +896,7 @@ function startLabelAnimation() {
       const wiggleX = wiggle(wave, item.seedX) * wiggleConfig.amplitude
       const wiggleY = wiggle(wave, item.seedY) * wiggleConfig.amplitude
 
-      const targetLabelPx = L.point(
+      const targetLabelPx = getLeaflet().point(
         pointPx.x + vx * lengthScale + wiggleX,
         pointPx.y + vy * lengthScale + wiggleY,
       )
@@ -917,6 +922,10 @@ function startLabelAnimation() {
 onMounted(async () => {
   await nextTick()
 
+  const leafletModule = await import('leaflet')
+  await import('leaflet/dist/leaflet.css')
+  L = leafletModule.default
+
   showMapTouchHint.value = true
   mapReady = false
 
@@ -927,8 +936,8 @@ onMounted(async () => {
     [mapConfig.height, mapConfig.width],
   ]
 
-  map = L.map(mapEl.value, {
-    crs: L.CRS.Simple,
+  map = getLeaflet().map(mapEl.value, {
+    crs: getLeaflet().CRS.Simple,
     minZoom: -0.5,
     maxZoom: 5,
     zoomSnap: 0.1,
@@ -945,17 +954,17 @@ onMounted(async () => {
     tap: false,
 
     maxBoundsViscosity: 0.6,
-  } as L.MapOptions & { tap: boolean })
+  } as Leaflet.MapOptions & { tap: boolean })
 
-  const geographicScaleControl = L.control({
+  const geographicScaleControl = getLeaflet().control({
     position: 'bottomright',
   })
 
   geographicScaleControl.onAdd = () => {
-    const container = L.DomUtil.create('div', 'leaflet-control geographic-scale-control')
-    L.DomEvent.disableClickPropagation(container)
+    const container = getLeaflet().DomUtil.create('div', 'leaflet-control geographic-scale-control')
+    getLeaflet().DomEvent.disableClickPropagation(container)
 
-    mapScaleLineEl = L.DomUtil.create('div', 'geographic-scale-line', container)
+    mapScaleLineEl = getLeaflet().DomUtil.create('div', 'geographic-scale-line', container)
 
     return container
   }

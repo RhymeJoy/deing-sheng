@@ -1,5 +1,5 @@
 import { computed } from 'vue'
-import { useHead, usePublicAsset, useRequestURL, useRoute, useSeoMeta } from '#imports'
+import { useHead, useRoute, useSeoMeta } from '#imports'
 import { useI18n } from 'vue-i18n'
 
 import { products } from '~/data/catalogProducts'
@@ -7,11 +7,10 @@ import type { LocaleCode } from '~/data/softServeCatalog'
 import { localizedText as resolveLocalizedText } from '~/utils/localization'
 
 const DEFAULT_IMAGE = '/img/banner.jpg'
+const SITE_URL = 'https://rhymejoy.github.io/deing-sheng/'
 
 export function usePageSeo() {
   const route = useRoute()
-  const requestUrl = useRequestURL()
-  const publicAsset = usePublicAsset()
   const { t, locale } = useI18n()
   const localizedRoutePath = computed(() => route.path.replace(/^\/(?:en|zh-CN)(?=\/|$)/, '') || '/')
 
@@ -37,8 +36,8 @@ export function usePageSeo() {
   const siteName = computed(() => t('company.name'))
   const title = computed(() => pageTitle.value.includes(siteName.value) ? pageTitle.value : `${pageTitle.value} | ${siteName.value}`)
   const description = computed(() => isProductPage.value ? resolveLocalizedText(product.value?.desc, currentLocale.value) : t('home.banner'))
-  const pageUrl = computed(() => new URL(route.fullPath || '/', requestUrl.origin).toString())
-  const imageUrl = computed(() => new URL(publicAsset(product.value?.image || DEFAULT_IMAGE), requestUrl.origin).toString())
+  const pageUrl = computed(() => new URL((route.fullPath || '/').replace(/^\/+/, ''), SITE_URL).toString())
+  const imageUrl = computed(() => new URL((product.value?.image || DEFAULT_IMAGE).replace(/^\/+/, ''), SITE_URL).toString())
 
   useHead({
     htmlAttrs: { lang: () => currentLocale.value },
