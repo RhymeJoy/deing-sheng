@@ -246,7 +246,7 @@ onBeforeUnmount(() => {
 
           <div class="col-6 col-12-medium imp-medium">
             <div class="bordered-feature-image">
-              <img :src="publicAsset('/img/banner.avif')" alt="front door" />
+              <img :src="publicAsset('/img/banner.avif')" alt="front door" loading="eager" fetchpriority="high" decoding="async" />
             </div>
           </div>
 
@@ -263,7 +263,7 @@ onBeforeUnmount(() => {
             <section>
 
               <div class="bordered-feature-image">
-                <img :src="publicAsset('/img/pic01.jpg')" alt="" />
+                <img :src="publicAsset('/img/pic01.jpg')" alt="" loading="lazy" decoding="async" />
               </div>
 
               <h2>
@@ -281,7 +281,7 @@ onBeforeUnmount(() => {
             <section>
 
               <div class="bordered-feature-image">
-                <img :src="publicAsset('/img/pic02.jpg')" alt="" />
+                <img :src="publicAsset('/img/pic02.jpg')" alt="" loading="lazy" decoding="async" />
               </div>
 
               <h2>
@@ -299,7 +299,7 @@ onBeforeUnmount(() => {
             <section>
 
               <div class="bordered-feature-image">
-                <img :src="publicAsset('/img/pic03.jpg')" alt="" />
+                <img :src="publicAsset('/img/pic03.jpg')" alt="" loading="lazy" decoding="async" />
               </div>
 
               <h2>
@@ -317,7 +317,7 @@ onBeforeUnmount(() => {
             <section>
 
               <div class="bordered-feature-image">
-                <img :src="publicAsset('/img/pic04.jpg')" alt="" />
+                <img :src="publicAsset('/img/pic04.jpg')" alt="" loading="lazy" decoding="async" />
               </div>
 
               <h2>
@@ -354,7 +354,7 @@ onBeforeUnmount(() => {
               </header>
 
               <div class="feature-image">
-                <img :src="publicAsset('/LOGO.avif')" alt="" />
+                <img :src="publicAsset('/LOGO.avif')" alt="" loading="lazy" decoding="async" />
               </div>
 
               <p>

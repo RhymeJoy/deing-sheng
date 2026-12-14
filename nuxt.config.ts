@@ -1,3 +1,5 @@
+import { products } from './app/data/catalogProducts'
+
 type RuntimeProcess = {
   process?: {
     env?: Record<string, string | undefined>
@@ -8,6 +10,13 @@ const appBaseURL =
   (globalThis as RuntimeProcess).process?.env?.NUXT_APP_BASE_URL || '/'
 const siteUrl = 'https://rhymejoy.github.io/deing-sheng/'
 const i18nBaseUrl = 'https://rhymejoy.github.io'
+const siteRoutes = [
+  '/',
+  '/about',
+  '/goods',
+  '/contact',
+  ...products.map(product => `/goods/${product.id}`),
+]
 
 function getBuildDate() {
   const parts = new Intl.DateTimeFormat('en-CA', {
@@ -43,7 +52,7 @@ export default defineNuxtConfig({
     enabled: true,
   },
 
-  ssr: false,
+  ssr: true,
 
   runtimeConfig: {
     public: {
@@ -104,8 +113,14 @@ export default defineNuxtConfig({
 
   nitro: {
     prerender: {
+      routes: siteRoutes,
       autoSubfolderIndex: false,
     },
+  },
+
+  sitemap: {
+    urls: siteRoutes,
+    zeroRuntime: true,
   },
 
   i18n: {

@@ -145,7 +145,7 @@ function handleFormFocusOut(event: FocusEvent) {
     const field = target.name as DraftFormKey
     if (draftFormKeys.includes(field)) {
       const currentValue = form[field]
-      let hadSavedValue = false
+      let hadSavedValue: boolean
 
       try {
         const savedDraft = localStorage.getItem(draftStorageKey)
@@ -253,8 +253,6 @@ function clearDraft() {
   closeDraftDialog()
 }
 
-type InquiryValue = 'product' | 'cooperation' | 'quote' | 'other'
-
 const errors = reactive<Partial<Record<ContactFormKey, string>>>({})
 const categoryOptions = computed(() => [
   { value: 'product' as const, label: t('contact.inquiryProduct') },
@@ -320,9 +318,15 @@ const filteredCountryOptions = computed(() => {
 })
 
 function cleanInput(value: unknown) {
-  return String(value)
+  const input = String(value)
+
+  return Array.from(input)
+    .filter((character) => {
+      const code = character.charCodeAt(0)
+      return !(code <= 0x08 || (code >= 0x0e && code <= 0x1f) || code === 0x7f)
+    })
+    .join('')
     .replace(/[<>]/g, '')
-    .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, '')
     .replace(/(?:javascript|vbscript|data):/gi, '')
     .replace(/\bon\w+\s*=/gi, '')
     .trim()
