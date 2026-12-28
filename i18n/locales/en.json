@@ -185,7 +185,10 @@
     "download": "Download Catalog",
     "ask": "Product Inquiry",
     "from": "",
-    "clearFilters": "Clear filters"
+    "clearFilters": "Clear filters",
+    "all": "All",
+    "showFilters": "Show filters",
+    "hideFilters": "Hide filters"
   },
   "item": {
     "nofound": "Product doesn't exist!",

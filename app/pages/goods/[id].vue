@@ -1,11 +1,12 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useRoute } from '#app'
 import { useI18n } from 'vue-i18n'
 import { useLocalePath, usePublicAsset } from '#imports'
 
 import { productCategories, productGroups, productTags } from '~/data/productCategories'
 import { productSeries, products } from '~/data/catalogProducts'
+import { contactPageEnabled, productDetailPageEnabled } from '~/config/pageVisibility'
 import { localizedText, toSimplifiedChinese } from '~/utils/localization'
 import type { LocaleCode, LocalizedText } from '~/data/softServeCatalog'
 
@@ -13,6 +14,8 @@ const route = useRoute()
 const { locale, t } = useI18n()
 const localePath = useLocalePath()
 const publicAsset = usePublicAsset()
+const pageRoot = ref<HTMLElement | null>(null)
+let revealObserver: IntersectionObserver | null = null
 
 function text(data: LocalizedText | string | undefined): string {
   return localizedText(data, locale.value as LocaleCode)
@@ -31,7 +34,11 @@ function tagLabel(tag: string) {
   return localizedText(productTags[tag]?.label, locale.value as LocaleCode) || tag
 }
 
-const currentItem = computed(() => products.find(product => product.id === route.params.id))
+const currentItem = computed(() => products.find(
+  product => product.id === route.params.id
+    && productDetailPageEnabled,
+))
+if (!currentItem.value) setResponseStatus(404)
 const category = computed(() => productCategories.find(candidate => candidate.id === currentItem.value?.categoryId))
 const group = computed(() => productGroups.find(candidate => candidate.id === currentItem.value?.groupId))
 const series = computed(() => productSeries.find(candidate => candidate.id === currentItem.value?.seriesId))
@@ -39,15 +46,42 @@ const siblingProducts = computed(() => {
   if (!series.value) return []
   return series.value.productIds
     .map(id => products.find(product => product.id === id))
-    .filter(Boolean)
+    .filter(product => product && productDetailPageEnabled)
 })
 const featureList = computed(() => list(currentItem.value?.features))
 const applicationList = computed(() => list(currentItem.value?.applications))
 const specList = computed(() => currentItem.value?.specs || [])
+
+onMounted(() => {
+  const root = pageRoot.value
+  if (!root) return
+
+  const revealTargets = root.querySelectorAll<HTMLElement>('.item-reveal')
+  const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+
+  if (reduceMotion || !('IntersectionObserver' in window)) {
+    revealTargets.forEach(target => target.classList.add('is-visible'))
+    return
+  }
+
+  root.classList.add('motion-ready')
+  revealObserver = new IntersectionObserver((entries, observer) => {
+    entries.forEach(entry => {
+      if (entry.isIntersecting) {
+        entry.target.classList.add('is-visible')
+        observer.unobserve(entry.target)
+      }
+    })
+  }, { threshold: 0.12, rootMargin: '0px 0px -32px 0px' })
+
+  revealTargets.forEach(target => revealObserver?.observe(target))
+})
+
+onBeforeUnmount(() => revealObserver?.disconnect())
 </script>
 
 <template>
-  <main class="item-page">
+  <main ref="pageRoot" class="item-page">
     <section v-if="currentItem" class="item-shell">
       <NuxtLink class="item-back" :to="localePath('/goods')">
         {{ t('item.back') }}
@@ -55,6 +89,7 @@ const specList = computed(() => currentItem.value?.specs || [])
 
       <section class="item-hero">
         <div class="item-media">
+          <span class="item-media-glow" aria-hidden="true"></span>
           <img v-if="currentItem.image" :src="publicAsset(currentItem.image)" :alt="text(currentItem.name)">
           <div v-else class="item-image-placeholder">
             <strong>{{ text(currentItem.model) }}</strong>
@@ -72,7 +107,7 @@ const specList = computed(() => currentItem.value?.specs || [])
           </div>
 
           <div class="item-actions">
-            <NuxtLink class="item-primary-btn" :to="localePath('/contact')">
+            <NuxtLink v-if="contactPageEnabled" class="item-primary-btn" :to="localePath('/contact')">
               {{ t('item.contactSales') }}
             </NuxtLink>
             <a v-if="currentItem.pdf" class="item-secondary-btn" :href="currentItem.pdf" target="_blank" rel="noopener">
@@ -82,7 +117,7 @@ const specList = computed(() => currentItem.value?.specs || [])
         </div>
       </section>
 
-      <section v-if="series && siblingProducts.length" class="item-series-section">
+      <section v-if="series && siblingProducts.length" class="item-series-section item-reveal">
         <div>
           <p class="item-series-kicker">{{ t('item.series') }}</p>
           <h2>{{ text(series.name) }}</h2>
@@ -100,24 +135,24 @@ const specList = computed(() => currentItem.value?.specs || [])
       </section>
 
       <div class="item-details-panel">
-        <section class="item-section item-detail-section">
+        <section class="item-section item-detail-section item-reveal">
           <h2>{{ t('item.description') }}</h2>
           <p>{{ text(currentItem.desc) }}</p>
         </section>
 
         <section v-if="featureList.length || applicationList.length" class="item-grid item-detail-grid">
-          <article v-if="featureList.length" class="item-card">
+          <article v-if="featureList.length" class="item-card item-reveal">
             <h3>{{ t('item.features') }}</h3>
             <ul><li v-for="feature in featureList" :key="feature">{{ feature }}</li></ul>
           </article>
 
-          <article v-if="applicationList.length" class="item-card">
+          <article v-if="applicationList.length" class="item-card item-reveal">
             <h3>{{ t('item.applicationScenes') }}</h3>
             <ul><li v-for="application in applicationList" :key="application">{{ application }}</li></ul>
           </article>
         </section>
 
-        <section v-if="specList.length" class="item-section item-detail-section item-spec-section">
+        <section v-if="specList.length" class="item-section item-detail-section item-spec-section item-reveal">
           <h2>{{ t('item.specifications') }}</h2>
           <div class="item-spec-table-wrap">
             <table class="item-spec-table">
@@ -137,7 +172,7 @@ const specList = computed(() => currentItem.value?.specs || [])
           </div>
         </section>
 
-        <section class="item-section item-detail-section item-basic-section">
+        <section class="item-section item-detail-section item-basic-section item-reveal">
           <h2>{{ t('item.basicInfo') }}</h2>
           <dl class="item-basic-list">
             <div><dt>{{ t('item.category') }}</dt><dd>{{ text(category?.name) }}</dd></div>

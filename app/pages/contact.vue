@@ -2,8 +2,10 @@
 import { computed, nextTick, onMounted, reactive, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { Clock3, Mail, MapPin, Phone, Printer } from 'lucide-vue-next'
+import { contactPageEnabled } from '~/config/pageVisibility'
 
 const { t, locale } = useI18n()
+if (!contactPageEnabled) setResponseStatus(404)
 
 const companyEmail = 'ds0978088119@gmail.com'
 const isTaiwanLocation = ref<boolean | null>(null)
@@ -555,7 +557,7 @@ function resetForm() {
 </script>
 
 <template>
-  <main class="contact-page">
+<main v-if="contactPageEnabled" class="contact-page">
     <div class="contact-atmosphere" aria-hidden="true">
       <span class="contact-atmosphere__orb contact-atmosphere__orb--one"></span>
       <span class="contact-atmosphere__orb contact-atmosphere__orb--two"></span>
