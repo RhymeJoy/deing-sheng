@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, nextTick, watch } from 'vue'
 import { useHead } from '#imports'
 import { useI18n } from 'vue-i18n'
 import { usePageSeo } from '~/composables/usePageSeo'
@@ -21,9 +21,19 @@ useHead(() => ({
   link: [
     { rel: 'preconnect', href: 'https://fonts.googleapis.com' },
     { rel: 'preconnect', href: 'https://fonts.gstatic.com', crossorigin: 'anonymous' },
-    { rel: 'stylesheet', href: fontStylesheet.value },
+    { rel: 'preload', as: 'style', href: fontStylesheet.value },
   ],
 }))
+
+watch(fontStylesheet, async (href) => {
+  if (!import.meta.client) return
+
+  await nextTick()
+  const fontLink = Array.from(document.querySelectorAll<HTMLLinkElement>('link[rel="preload"][as="style"]'))
+    .find(link => link.href === href)
+
+  if (fontLink) fontLink.rel = 'stylesheet'
+}, { immediate: true, flush: 'post' })
 
 usePageSeo()
 

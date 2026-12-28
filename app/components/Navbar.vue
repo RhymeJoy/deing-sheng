@@ -280,7 +280,7 @@ onBeforeUnmount(() => {
             <NuxtLink :to="withLang('/')" :aria-label="t('company.name')">
               <img
                 class="brand-logo"
-                :src="publicAsset('/favicon.ico')"
+                :src="publicAsset('/favicon.avif')"
                 alt=""
               />
               <span>{{ t('company.name') }}</span>
@@ -424,7 +424,7 @@ onBeforeUnmount(() => {
   <div id="mobileTitle">
     <img
       class="mobile-brand-logo"
-      :src="publicAsset('/favicon.ico')"
+      :src="publicAsset('/favicon.avif')"
       alt=""
     />
     <span>{{ t('company.name') }}</span>

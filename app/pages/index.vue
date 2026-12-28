@@ -248,7 +248,17 @@ onBeforeUnmount(() => {
 
           <div class="col-6 col-12-medium imp-medium">
             <div class="bordered-feature-image">
-              <img :src="publicAsset('/img/banner.avif')" alt="front door" width="1600" height="900" loading="eager" fetchpriority="high" decoding="async" />
+              <img
+                :src="publicAsset('/img/banner.avif')"
+                :srcset="`${publicAsset('/img/banner-640.avif')} 640w, ${publicAsset('/img/banner-960.avif')} 960w, ${publicAsset('/img/banner.avif')} 1600w`"
+                sizes="(max-width: 980px) calc(100vw - 50px), (max-width: 1280px) 50vw, 600px"
+                alt="front door"
+                width="1600"
+                height="901"
+                loading="eager"
+                fetchpriority="high"
+                decoding="async"
+              />
             </div>
           </div>
 
