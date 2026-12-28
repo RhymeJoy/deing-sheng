@@ -943,7 +943,7 @@ img {
     backface-visibility: hidden;
     transition: transform 0.45s ease;
     padding-bottom: 1px;
-    padding-top: 56px;
+    padding-top: 4.4em;
   }
 
   #titleBar {

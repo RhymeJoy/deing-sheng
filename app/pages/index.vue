@@ -13,9 +13,12 @@ let revealObserver: IntersectionObserver | null = null
 let parallaxHandler: (() => void) | null = null
 let parallaxTicking = false
 let orbAnimationFrame: number | null = null
+let orbResizeObserver: ResizeObserver | null = null
 
 type OrbState = {
   element: HTMLElement
+  width: number
+  height: number
   x: number
   y: number
   vx: number
@@ -34,9 +37,6 @@ function updateHeroParallax() {
 }
 
 function resolveOrbCollision(first: OrbState, second: OrbState) {
-  first.radius = first.element.offsetWidth / 2
-  second.radius = second.element.offsetWidth / 2
-
   const dx = second.x + second.radius - (first.x + first.radius)
   const dy = second.y + second.radius - (first.y + first.radius)
   const distance = Math.hypot(dx, dy) || 0.001
@@ -64,7 +64,10 @@ function resolveOrbCollision(first: OrbState, second: OrbState) {
 }
 
 function startOrbPhysics() {
-  if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
+  if (
+    window.matchMedia('(prefers-reduced-motion: reduce)').matches ||
+    !('ResizeObserver' in window)
+  ) return
 
   const banner = document.querySelector<HTMLElement>('#banner')
   const orbElements = banner ? Array.from(banner.querySelectorAll<HTMLElement>('.hero-orb')) : []
@@ -72,6 +75,10 @@ function startOrbPhysics() {
 
   const randomBetween = (minimum: number, maximum: number) => minimum + Math.random() * (maximum - minimum)
   const states: OrbState[] = []
+  const orbSizes = new Map<HTMLElement, { width: number; height: number }>()
+  let bannerWidth = 0
+  let bannerHeight = 0
+  let previousTime = 0
   const minimumGap = 8
 
   const isAvailable = (x: number, y: number, radius: number) => states.every((state) => {
@@ -84,8 +91,8 @@ function startOrbPhysics() {
   })
 
   const findFallbackPosition = (width: number, height: number, radius: number) => {
-    const maxX = Math.max(0, banner.clientWidth - width)
-    const maxY = Math.max(0, banner.clientHeight - height)
+    const maxX = Math.max(0, bannerWidth - width)
+    const maxY = Math.max(0, bannerHeight - height)
 
     for (let y = 0; y <= maxY; y += 12) {
       for (let x = 0; x <= maxX; x += 12) {
@@ -96,41 +103,13 @@ function startOrbPhysics() {
     return { x: 0, y: 0 }
   }
 
-  orbElements.forEach((element) => {
-    const radius = element.offsetWidth / 2
-    const maxX = Math.max(0, banner.clientWidth - element.offsetWidth)
-    const maxY = Math.max(0, banner.clientHeight - element.offsetHeight)
-    let position: { x: number; y: number } | null = null
-
-    for (let attempt = 0; attempt < 240 && !position; attempt += 1) {
-      const x = randomBetween(0, maxX)
-      const y = randomBetween(0, maxY)
-      if (isAvailable(x, y, radius)) position = { x, y }
-    }
-
-    position ??= findFallbackPosition(element.offsetWidth, element.offsetHeight, radius)
-
-    const angle = randomBetween(0, Math.PI * 2)
-    const speed = randomBetween(120, 190)
-    states.push({
-      element,
-      radius,
-      x: position.x,
-      y: position.y,
-      vx: Math.cos(angle) * speed,
-      vy: Math.sin(angle) * speed,
-    })
-  })
-  let previousTime = performance.now()
-
   const move = (time: number) => {
     const deltaTime = Math.min((time - previousTime) / 1000, 0.032)
     previousTime = time
 
     states.forEach((state) => {
-      state.radius = state.element.offsetWidth / 2
-      const maxX = Math.max(0, banner.clientWidth - state.element.offsetWidth)
-      const maxY = Math.max(0, banner.clientHeight - state.element.offsetHeight)
+      const maxX = Math.max(0, bannerWidth - state.width)
+      const maxY = Math.max(0, bannerHeight - state.height)
 
       state.x += state.vx * deltaTime
       state.y += state.vy * deltaTime
@@ -165,11 +144,77 @@ function startOrbPhysics() {
     orbAnimationFrame = requestAnimationFrame(move)
   }
 
-  states.forEach((state) => {
-    state.element.style.left = '0'
-    state.element.style.top = '0'
+  const initialize = () => {
+    if (states.length || bannerWidth <= 0 || bannerHeight <= 0 || orbSizes.size < orbElements.length) return
+
+    orbElements.forEach((element) => {
+      const size = orbSizes.get(element)
+      if (!size) return
+
+      const { width, height } = size
+      const radius = width / 2
+      const maxX = Math.max(0, bannerWidth - width)
+      const maxY = Math.max(0, bannerHeight - height)
+      let position: { x: number; y: number } | null = null
+
+      for (let attempt = 0; attempt < 240 && !position; attempt += 1) {
+        const x = randomBetween(0, maxX)
+        const y = randomBetween(0, maxY)
+        if (isAvailable(x, y, radius)) position = { x, y }
+      }
+
+      position ??= findFallbackPosition(width, height, radius)
+
+      const angle = randomBetween(0, Math.PI * 2)
+      const speed = randomBetween(120, 190)
+      states.push({
+        element,
+        width,
+        height,
+        radius,
+        x: position.x,
+        y: position.y,
+        vx: Math.cos(angle) * speed,
+        vy: Math.sin(angle) * speed,
+      })
+    })
+
+    if (states.length === orbElements.length) {
+      previousTime = performance.now()
+      orbAnimationFrame = requestAnimationFrame(move)
+    }
+  }
+
+  orbResizeObserver = new ResizeObserver((entries) => {
+    entries.forEach((entry) => {
+      const box = entry.borderBoxSize?.[0]
+      const size = {
+        width: box?.inlineSize ?? entry.contentRect.width,
+        height: box?.blockSize ?? entry.contentRect.height,
+      }
+
+      if (entry.target === banner) {
+        bannerWidth = size.width
+        bannerHeight = size.height
+        return
+      }
+
+      if (!(entry.target instanceof HTMLElement)) return
+
+      orbSizes.set(entry.target, size)
+      const state = states.find(item => item.element === entry.target)
+      if (!state) return
+
+      state.width = size.width
+      state.height = size.height
+      state.radius = size.width / 2
+    })
+
+    initialize()
   })
-  orbAnimationFrame = requestAnimationFrame(move)
+
+  orbResizeObserver.observe(banner)
+  orbElements.forEach(element => orbResizeObserver?.observe(element))
 }
 
 onMounted(() => {
@@ -215,6 +260,8 @@ onBeforeUnmount(() => {
 
   revealObserver?.disconnect()
   revealObserver = null
+  orbResizeObserver?.disconnect()
+  orbResizeObserver = null
 
   if (parallaxHandler) {
     window.removeEventListener('scroll', parallaxHandler)
