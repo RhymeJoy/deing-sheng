@@ -11,6 +11,7 @@ const appBaseURL =
   (globalThis as RuntimeProcess).process?.env?.NUXT_APP_BASE_URL || '/'
 const siteUrl = 'https://rhymejoy.github.io/deing-sheng/'
 const i18nBaseUrl = new URL(siteUrl).origin
+const localizedContactRoutes = ['/contact', '/zh-CN/contact', '/en/contact']
 const siteRoutes = [
   '/',
   '/about',
@@ -120,6 +121,7 @@ export default defineNuxtConfig({
   nitro: {
     prerender: {
       routes: localizedSiteRoutes,
+      ignore: contactPageEnabled ? [] : localizedContactRoutes,
       autoSubfolderIndex: false,
     },
   },
