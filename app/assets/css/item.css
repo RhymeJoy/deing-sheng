@@ -516,3 +516,181 @@
     grid-template-columns: 1fr;
   }
 }
+
+/* Product page motion */
+.item-media {
+  position: relative;
+  isolation: isolate;
+}
+
+.item-media-glow {
+  position: absolute;
+  z-index: 0;
+  inset: 18% 14%;
+  border-radius: 50%;
+  background: radial-gradient(ellipse, rgba(246, 182, 107, 0.2), transparent 68%);
+  animation: item-glow-breathe 5s ease-in-out infinite;
+}
+
+.item-media img,
+.item-image-placeholder {
+  position: relative;
+  z-index: 1;
+}
+
+.item-media img {
+  animation: item-product-float 6s ease-in-out infinite;
+  transform-origin: center;
+}
+
+.item-hero .item-media {
+  animation: item-enter-left 0.75s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.item-hero .item-info {
+  animation: item-enter-right 0.75s cubic-bezier(0.22, 1, 0.36, 1) 0.08s both;
+}
+
+.item-info .item-kicker,
+.item-info h1,
+.item-info .item-model,
+.item-info .item-desc,
+.item-info .item-tags,
+.item-info .item-actions {
+  animation: item-fade-up 0.55s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.item-info .item-kicker { animation-delay: 0.16s; }
+.item-info h1 { animation-delay: 0.22s; }
+.item-info .item-model { animation-delay: 0.28s; }
+.item-info .item-desc { animation-delay: 0.34s; }
+.item-info .item-tags { animation-delay: 0.4s; }
+.item-info .item-actions { animation-delay: 0.46s; }
+
+.item-page.motion-ready .item-reveal {
+  opacity: 0;
+  transform: translateY(22px);
+  transition:
+    opacity 0.65s cubic-bezier(0.22, 1, 0.36, 1),
+    transform 0.65s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.item-page.motion-ready .item-reveal.is-visible {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+.item-details-panel .item-detail-grid .item-card:nth-child(2) {
+  transition-delay: 0.12s;
+}
+
+.item-primary-btn,
+.item-secondary-btn {
+  gap: 0.55rem;
+  transition:
+    transform 0.22s cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 0.22s ease,
+    background-color 0.22s ease;
+}
+
+.item-primary-arrow {
+  display: inline-block;
+  transition: transform 0.22s ease;
+}
+
+.item-primary-btn:hover,
+.item-secondary-btn:hover {
+  transform: translateY(-3px);
+  box-shadow: 0 0.7rem 1.3rem rgba(70, 45, 20, 0.17);
+}
+
+.item-primary-btn:hover .item-primary-arrow {
+  transform: translateX(3px);
+}
+
+.item-primary-btn:focus-visible,
+.item-secondary-btn:focus-visible,
+.item-series-links a:focus-visible {
+  outline: 3px solid #d4934c;
+  outline-offset: 3px;
+}
+
+.item-series-links a {
+  transition:
+    color 0.2s ease,
+    background-color 0.2s ease,
+    border-color 0.2s ease,
+    transform 0.2s ease;
+}
+
+.item-series-links a:hover {
+  transform: translateY(-2px);
+}
+
+.item-spec-table tbody tr,
+.item-basic-list > div {
+  transition: background-color 0.2s ease, transform 0.2s ease;
+}
+
+.item-spec-table tbody tr:hover {
+  background: rgba(246, 182, 107, 0.1);
+}
+
+.item-basic-list > div:hover {
+  transform: translateY(-2px);
+}
+
+[data-theme='dark'] .item-spec-table tbody tr:hover {
+  background: rgba(246, 182, 107, 0.1);
+}
+
+@keyframes item-enter-left {
+  from { opacity: 0; transform: translateX(-22px); }
+  to { opacity: 1; transform: translateX(0); }
+}
+
+@keyframes item-enter-right {
+  from { opacity: 0; transform: translateX(22px); }
+  to { opacity: 1; transform: translateX(0); }
+}
+
+@keyframes item-fade-up {
+  from { opacity: 0; transform: translateY(12px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes item-product-float {
+  0%, 100% { transform: scale(1.035) translateY(0); }
+  50% { transform: scale(1.035) translateY(-6px); }
+}
+
+@keyframes item-glow-breathe {
+  0%, 100% { opacity: 0.55; transform: scale(0.94); }
+  50% { opacity: 1; transform: scale(1.06); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .item-hero .item-media,
+  .item-hero .item-info,
+  .item-info .item-kicker,
+  .item-info h1,
+  .item-info .item-model,
+  .item-info .item-desc,
+  .item-info .item-tags,
+  .item-info .item-actions,
+  .item-media img,
+  .item-media-glow {
+    animation: none !important;
+  }
+
+  .item-page.motion-ready .item-reveal,
+  .item-primary-btn,
+  .item-secondary-btn,
+  .item-series-links a,
+  .item-spec-table tbody tr,
+  .item-basic-list > div {
+    opacity: 1 !important;
+    transform: none !important;
+    transition: none !important;
+  }
+}

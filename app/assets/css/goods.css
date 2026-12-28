@@ -56,15 +56,16 @@
   box-shadow: 0 12px 26px rgba(238, 77, 45, 0.22);
 }
 
-.goods-hero::after {
-  content: '';
+.goods-hero-disc {
   position: absolute;
+  z-index: 0;
   right: -2rem;
   bottom: -4rem;
   width: 18rem;
   height: 18rem;
   border-radius: 50%;
   background: rgba(255, 255, 255, 0.14);
+  pointer-events: none;
 }
 
 .goods-kicker {
@@ -373,6 +374,17 @@
   box-shadow: 0 8px 22px rgba(238, 77, 45, 0.18);
 }
 
+.goods-item-card-disabled {
+  cursor: default;
+  pointer-events: none;
+}
+
+.goods-item-card-disabled:hover {
+  transform: none;
+  border-color: var(--goods-border);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.04);
+}
+
 .goods-product-thumb {
   position: relative;
   overflow: hidden;
@@ -420,8 +432,7 @@
     0 16px 24px rgba(0, 0, 0, 0.18);
 }
 
-.goods-placeholder-device::before {
-  content: '';
+.goods-placeholder-screen {
   position: absolute;
   left: 50%;
   top: 40%;
@@ -450,15 +461,20 @@
   line-height: 1.05;
 }
 
-.goods-sale-badge::after {
-  content: '';
+.goods-sale-notch {
   position: absolute;
+  z-index: 0;
   left: 0;
   right: 0;
   bottom: -8px;
   border-style: solid;
   border-width: 0 22px 8px;
   border-color: transparent var(--goods-sale) transparent var(--goods-sale);
+}
+
+.goods-sale-badge > span:first-child {
+  position: relative;
+  z-index: 1;
 }
 
 .goods-card-body {
@@ -662,9 +678,64 @@
     border-radius: 10px 10px 6px 6px;
   }
 
-  .goods-placeholder-device::before {
+  .goods-placeholder-screen {
     width: 26px;
     height: 12px;
     box-shadow: 0 20px 0 rgba(238, 77, 45, 0.88);
+  }
+}
+/* Product catalog motion */
+.goods-hero-orbit {
+  position: absolute;
+  z-index: 0;
+  top: -8rem;
+  right: 12%;
+  width: 19rem;
+  height: 19rem;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  border-radius: 50%;
+  box-shadow:
+    0 0 0 1.4rem rgba(255, 255, 255, 0.035),
+    0 0 0 2.8rem rgba(255, 255, 255, 0.025);
+  animation: goods-orbit 22s ease-in-out infinite;
+  pointer-events: none;
+}
+
+.goods-searchbox {
+  transition: box-shadow 0.22s ease, transform 0.22s ease;
+}
+
+.goods-searchbox:focus-within {
+  transform: translateY(-1px);
+  box-shadow: 0 0 0 4px rgba(238, 77, 45, 0.11);
+}
+
+.goods-thumb-image {
+  transition: transform 0.65s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .goods-item-card:hover .goods-thumb-image {
+    transform: scale(1.055) rotate(-1deg);
+  }
+
+  .goods-item-card:hover .goods-tags em {
+    border-color: rgba(238, 77, 45, 0.4);
+  }
+}
+
+@keyframes goods-orbit {
+  0%, 100% { transform: translateY(0) rotate(0); }
+  50% { transform: translateY(12px) rotate(180deg); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .goods-hero-orbit {
+    animation: none;
+  }
+
+  .goods-searchbox,
+  .goods-thumb-image {
+    transition: none;
   }
 }

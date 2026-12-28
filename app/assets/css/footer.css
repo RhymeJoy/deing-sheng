@@ -181,7 +181,11 @@
   position: relative;
   padding: 0;
   border: 0;
-  background: transparent;
+  background-color: transparent;
+  background-image: linear-gradient(currentColor, currentColor);
+  background-position: center bottom;
+  background-repeat: no-repeat;
+  background-size: 0 0.16em;
   color: rgba(245, 234, 210, 0.82);
   cursor: pointer;
   font: inherit;
@@ -189,56 +193,30 @@
   font-weight: 700;
   transition:
     color 0.2s ease,
-    transform 0.2s ease;
-}
-
-.footer-language-button::after {
-  position: absolute;
-  right: 25%;
-  bottom: -0.1em;
-  left: 25%;
-  height: 0.16em;
-  background: currentColor;
-  content: '';
-  transform: scaleX(0);
-  transform-origin: center;
-  transition:
-    right 0.25s ease,
-    left 0.25s ease,
-    transform 0.25s ease;
+    transform 0.2s ease,
+    background-size 0.25s ease;
 }
 
 .footer-language-button:hover,
 .footer-language-button:focus-visible {
+  background-size: 50% 0.16em;
   color: #ffd46e;
   outline: none;
   transform: translateX(0.2rem);
 }
 
-.footer-language-button:hover::after,
-.footer-language-button:focus-visible::after {
-  transform: scaleX(1);
-}
-
 .footer-language-button.active {
+  background-size: 100% 0.16em;
   color: #f0b02f;
   font-weight: 900;
 }
 
-.footer-language-button.active::after {
-  right: 0;
-  left: 0;
-  transform: scaleX(1);
-}
-
 .footer-language-buttons:has(.footer-language-button:not(.active):hover)
-  .footer-language-button.active::after,
+  .footer-language-button.active,
 .footer-language-buttons:has(.footer-language-button:not(.active):focus-visible)
-  .footer-language-button.active::after {
-  right: 25%;
-  left: 25%;
+  .footer-language-button.active {
+  background-size: 50% 0.16em;
 }
-
 .footer-bottom {
   position: relative;
   z-index: 1;

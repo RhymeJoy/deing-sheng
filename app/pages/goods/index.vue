@@ -1,7 +1,9 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
+import { NuxtLink } from '#components'
 import { useI18n } from 'vue-i18n'
 import { useLocalePath, usePublicAsset } from '#imports'
+import { productDetailPageEnabled } from '~/config/pageVisibility'
 
 import { productCategories, productGroups, productTags } from '~/data/productCategories'
 import { productSeries, products, type CatalogProduct } from '~/data/catalogProducts'
@@ -14,6 +16,7 @@ type GoodsListItem = Pick<
 > & {
   category?: ProductCategory
   defaultProductId?: string
+  detailPageEnabled?: boolean
   group?: ProductGroup
   isSeries?: boolean
   productCount?: number
@@ -28,6 +31,10 @@ const activeCategoryId = ref('all')
 const activeGroupId = ref('all')
 const filtersOpen = ref(false)
 
+function canAccessDetailPage() {
+  return productDetailPageEnabled
+}
+
 function text(data: LocalizedText | string | undefined): string {
   return localizedText(data, locale.value as LocaleCode)
 }
@@ -41,20 +48,14 @@ function tagLabel(tag: string) {
   return localizedText(productTags[tag]?.label, locale.value as LocaleCode) || tag
 }
 
-const filterToggleText = computed(() => {
-  if (filtersOpen.value) {
-    return locale.value === 'en' ? 'Hide filters' : locale.value === 'zh-CN' ? '隐藏筛选' : '隱藏篩選'
-  }
-  return locale.value === 'en' ? 'Show filters' : locale.value === 'zh-CN' ? '显示筛选' : '顯示篩選'
-})
-
 const displayCategories = computed(() => [
-  { id: 'all', name: { 'zh-TW': '全部', 'zh-CN': '全部', en: 'All' } },
+
+  { id: 'all', name: t('products.all') },
   ...productCategories,
 ])
 
 const displayGroups = computed(() => {
-  const allGroup = { id: 'all', categoryId: 'all', name: { 'zh-TW': '全部', 'zh-CN': '全部', en: 'All' } }
+  const allGroup = { id: 'all', categoryId: 'all', name: t('products.all') }
 
   if (activeCategoryId.value === 'all') return [allGroup]
 
@@ -76,6 +77,7 @@ const allItems = computed<GoodsListItem[]>(() => {
     .filter(item => !groupedProductIds.value.has(item.id))
     .map(item => ({
       ...item,
+      detailPageEnabled: canAccessDetailPage(),
       isSeries: false,
       productCount: undefined,
       category: productCategories.find(category => category.id === item.categoryId),
@@ -85,12 +87,14 @@ const allItems = computed<GoodsListItem[]>(() => {
   const seriesCards = productSeries.map(series => {
     const children = series.productIds
       .map(id => products.find(item => item.id === id))
-      .filter(Boolean)
+      .filter((item): item is CatalogProduct => Boolean(item))
+    const accessibleChildren = children.filter(() => canAccessDetailPage())
 
     return {
       id: `series:${series.id}`,
       seriesId: series.id,
-      defaultProductId: children[0]?.id,
+      defaultProductId: accessibleChildren[0]?.id,
+      detailPageEnabled: accessibleChildren.length > 0,
       isSeries: true,
       model: series.name,
       name: series.name,
@@ -151,6 +155,8 @@ function itemPath(item: GoodsListItem) {
   <main class="goods-page">
     <div class="goods-shop-shell">
       <section class="goods-hero">
+        <span class="goods-hero-orbit" aria-hidden="true"></span>
+        <span class="goods-hero-disc" aria-hidden="true"></span>
         <p class="goods-kicker">{{ t('products.kicker') }}</p>
         <h1>{{ t('products.title') }}</h1>
         <p>{{ t('products.heroDesc') }}</p>
@@ -170,7 +176,7 @@ function itemPath(item: GoodsListItem) {
               :aria-expanded="filtersOpen"
               @click="filtersOpen = !filtersOpen"
             >
-              {{ filterToggleText }}
+              {{ filtersOpen ? t('products.hideFilters') : t('products.showFilters') }}
             </button>
             <button v-if="keyword || activeCategoryId !== 'all' || activeGroupId !== 'all'" type="button" class="goods-clear-filter" @click="clearFilters">
               {{ t('products.clearFilters') }}
@@ -220,11 +226,19 @@ function itemPath(item: GoodsListItem) {
 
       <section class="goods-main">
         <TransitionGroup v-if="visibleItems.length" name="goods-filter" tag="div" class="goods-list">
-          <NuxtLink v-for="item in visibleItems" :key="item.id" class="goods-item-card" :to="localePath(itemPath(item))">
+          <component
+            :is="item.detailPageEnabled ? NuxtLink : 'article'"
+            v-for="item in visibleItems"
+            :key="item.id"
+            class="goods-item-card"
+            :class="{ 'goods-item-card-disabled': !item.detailPageEnabled }"
+            :to="item.detailPageEnabled ? localePath(itemPath(item)) : undefined"
+            :aria-disabled="!item.detailPageEnabled || undefined"
+          >
             <div class="goods-product-thumb">
-              <span v-if="item.hot" class="goods-sale-badge">HOT</span>
+              <span v-if="item.hot" class="goods-sale-badge"><span>HOT</span><span class="goods-sale-notch" aria-hidden="true"></span></span>
               <img v-if="item.image" :src="publicAsset(item.image)" :alt="text(item.name)" class="goods-thumb-image" loading="lazy" decoding="async">
-              <div v-else class="goods-thumb-placeholder"><span class="goods-placeholder-device"></span></div>
+              <div v-else class="goods-thumb-placeholder"><span class="goods-placeholder-device"><span class="goods-placeholder-screen"></span></span></div>
             </div>
             <div class="goods-card-body">
               <div class="goods-item-top">
@@ -235,7 +249,7 @@ function itemPath(item: GoodsListItem) {
                 <em v-for="tag in item.tags" :key="tag">{{ tagLabel(tag) }}</em>
               </div>
             </div>
-          </NuxtLink>
+          </component>
         </TransitionGroup>
         <div v-else class="goods-empty">{{ t('products.empty') }}</div>
       </section>

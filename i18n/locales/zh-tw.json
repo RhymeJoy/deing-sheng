@@ -188,7 +188,10 @@
     "download": "下載型錄",
     "ask": "詢問此產品",
     "from": "起",
-    "clearFilters": "取消篩選"
+    "clearFilters": "取消篩選",
+    "all": "全部",
+    "showFilters": "顯示篩選",
+    "hideFilters": "隱藏篩選"
   },
   "item": {
     "nofound": "找不到商品",

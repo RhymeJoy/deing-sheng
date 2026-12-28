@@ -1,9 +1,11 @@
 <script setup lang="ts">
-import { onBeforeUnmount, onMounted } from 'vue'
+import { computed, onBeforeUnmount, onMounted } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useLocalePath, usePublicAsset } from '#imports'
+import { contactPageEnabled } from '~/config/pageVisibility'
 
 const { t } = useI18n()
+const contactEmailParts = computed(() => t('common.contactEmail').split('@', 2))
 const localePath = useLocalePath()
 const publicAsset = usePublicAsset()
 
@@ -239,7 +241,7 @@ onBeforeUnmount(() => {
               {{ t('home.banner') }}
             </p>
 
-            <NuxtLink :to="localePath('/contact')" class="button-large">
+            <NuxtLink v-if="contactPageEnabled" :to="localePath('/contact')" class="button-large">
               {{ t('home.contact') }}
             </NuxtLink>
           </div>
@@ -378,11 +380,11 @@ onBeforeUnmount(() => {
               </header>
 
               <ul class="check-list">
-                <li>{{ t('home.service1') }}</li>
-                <li>{{ t('home.service2') }}</li>
-                <li>{{ t('home.service3') }}</li>
-                <li>{{ t('home.service4') }}</li>
-                <li>{{ t('home.service5') }}</li>
+                <li><span class="check-list-icon" aria-hidden="true">✓</span>{{ t('home.service1') }}</li>
+                <li><span class="check-list-icon" aria-hidden="true">✓</span>{{ t('home.service2') }}</li>
+                <li><span class="check-list-icon" aria-hidden="true">✓</span>{{ t('home.service3') }}</li>
+                <li><span class="check-list-icon" aria-hidden="true">✓</span>{{ t('home.service4') }}</li>
+                <li><span class="check-list-icon" aria-hidden="true">✓</span>{{ t('home.service5') }}</li>
               </ul>
 
             </section>
@@ -425,7 +427,7 @@ onBeforeUnmount(() => {
 
                 <li>
                   <p>
-                    {{ t('home.email') }}：{{ t('common.contactEmail') }}
+                    {{ t('home.email') }}：{{ contactEmailParts[0] }}<wbr>@{{ contactEmailParts[1] }}
                   </p>
 
                   <span>

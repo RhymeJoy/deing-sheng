@@ -2,6 +2,7 @@
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { navigateTo, useLocalePath, useRoute, useSwitchLocalePath } from '#imports'
+import { contactPageEnabled } from '~/config/pageVisibility'
 
 const { t, locale } = useI18n()
 const localePath = useLocalePath()
@@ -214,7 +215,7 @@ async function switchLanguage(code: typeof languageOptions[number]['code']) {
           {{ t('nav.goods') }}
         </NuxtLink>
 
-        <NuxtLink :to="withLanguage('/contact')">
+        <NuxtLink v-if="contactPageEnabled" :to="withLanguage('/contact')">
           {{ t('nav.contact') }}
         </NuxtLink>
       </nav>

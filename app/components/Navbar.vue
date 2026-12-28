@@ -10,6 +10,7 @@ import {
 
 import { useI18n } from 'vue-i18n'
 import { Languages, Palette } from 'lucide-vue-next'
+import { contactPageEnabled } from '~/config/pageVisibility'
 import {
   navigateTo,
   useLocalePath,
@@ -38,7 +39,7 @@ const navLinks = computed(() => [
   { path: '/', label: t('nav.home') },
   { path: '/about', label: t('nav.about') },
   { path: '/goods', label: t('nav.goods') },
-  { path: '/contact', label: t('nav.contact') },
+  ...(contactPageEnabled ? [{ path: '/contact', label: t('nav.contact') }] : []),
 ])
 
 const mobileMenuOpen = ref(false)

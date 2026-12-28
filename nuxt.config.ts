@@ -1,4 +1,5 @@
 import { products } from './app/data/catalogProducts'
+import { contactPageEnabled, productDetailPageEnabled } from './app/config/pageVisibility'
 
 type RuntimeProcess = {
   process?: {
@@ -14,8 +15,8 @@ const siteRoutes = [
   '/',
   '/about',
   '/goods',
-  '/contact',
-  ...products.map(product => `/goods/${product.id}`),
+  ...(contactPageEnabled ? ['/contact'] : []),
+  ...(productDetailPageEnabled ? products.map(product => `/goods/${product.id}`) : []),
 ]
 const localeCodes = ['zh-TW', 'zh-CN', 'en'] as const
 const localizedSiteRoutes = localeCodes.flatMap((locale) => {
