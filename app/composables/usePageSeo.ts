@@ -6,7 +6,7 @@ import { products } from '~/data/catalogProducts'
 import type { LocaleCode } from '~/data/softServeCatalog'
 import { localizedText as resolveLocalizedText } from '~/utils/localization'
 
-const DEFAULT_IMAGE = '/img/banner.jpg'
+const DEFAULT_IMAGE = '/LOGO.avif'
 const SITE_URL = 'https://rhymejoy.github.io/deing-sheng/'
 const SEO_LOCALES: LocaleCode[] = ['zh-TW', 'zh-CN', 'en']
 

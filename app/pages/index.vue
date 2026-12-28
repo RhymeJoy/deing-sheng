@@ -248,7 +248,7 @@ onBeforeUnmount(() => {
 
           <div class="col-6 col-12-medium imp-medium">
             <div class="bordered-feature-image">
-              <img :src="publicAsset('/img/banner.avif')" alt="front door" loading="eager" fetchpriority="high" decoding="async" />
+              <img :src="publicAsset('/img/banner.avif')" alt="front door" width="1600" height="900" loading="eager" fetchpriority="high" decoding="async" />
             </div>
           </div>
 

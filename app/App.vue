@@ -1,5 +1,29 @@
 <script setup lang="ts">
+import { computed } from 'vue'
+import { useHead } from '#imports'
+import { useI18n } from 'vue-i18n'
 import { usePageSeo } from '~/composables/usePageSeo'
+
+const { locale } = useI18n()
+const fontStylesheet = computed(() => {
+  if (locale.value === 'zh-CN') {
+    return 'https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@300;400;500;600;700;900&display=swap'
+  }
+
+  if (locale.value === 'en') {
+    return 'https://fonts.googleapis.com/css2?family=Comic+Neue:wght@300;400;700&display=swap'
+  }
+
+  return 'https://fonts.googleapis.com/css2?family=LXGW+WenKai+TC&display=swap'
+})
+
+useHead(() => ({
+  link: [
+    { rel: 'preconnect', href: 'https://fonts.googleapis.com' },
+    { rel: 'preconnect', href: 'https://fonts.gstatic.com', crossorigin: 'anonymous' },
+    { rel: 'stylesheet', href: fontStylesheet.value },
+  ],
+}))
 
 usePageSeo()
 

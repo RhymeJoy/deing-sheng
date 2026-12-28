@@ -411,6 +411,7 @@ onBeforeUnmount(() => {
     id="mobileHamburger"
     type="button"
     :class="{ open: mobileMenuOpen }"
+    :aria-label="t(mobileMenuOpen ? 'settings.closeMenu' : 'settings.openMenu')"
     :aria-expanded="mobileMenuOpen"
     aria-controls="navPanel"
     @click="mobileMenuOpen = !mobileMenuOpen"
