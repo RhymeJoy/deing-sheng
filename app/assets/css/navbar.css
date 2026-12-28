@@ -659,6 +659,12 @@
   }
 }
 
+@media screen and (min-width: 1281px) {
+  .nav-quick-controls {
+    margin-left: 34px;
+  }
+}
+
 /* 手機側邊欄主題修正 */
 
 [data-theme='light'] #navPanel {
