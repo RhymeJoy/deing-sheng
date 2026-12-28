@@ -53,9 +53,9 @@ const cubeFeatures = text(
   'Commercial ice-making systems with cube or half-cube options, clearly specified by output, bin capacity, and cooling method.',
 )
 
-const nuggetFeatures = text(
-  '製作口感柔軟、適合飲品與餐飲服務使用的雪花／顆粒冰。',
-  'Produces soft nugget ice suited to beverages and food-service applications.',
+const generalIceMachineFeatures = text(
+  '依型號提供對應的每日產冰量與儲冰容量。',
+  'Daily ice output and bin capacity vary by model.',
 )
 
 
@@ -171,12 +171,13 @@ export const iceMachineProducts: Array<Product & { seriesId?: string }> = [
   product({
     id: 'am-350',
     model: text('AM-350', 'AM-350'),
-    name: text('AM-350 風冷雪花冰製冰機', 'AM-350 Air-Cooled Nugget Ice Maker'),
-    desc: text('小型風冷雪花冰製冰機，適合飲品店、餐飲店與吧台使用。', 'Compact air-cooled nugget ice maker for beverage shops, restaurants, and bars.'),
-    tags: ['ac', 'ni', 'ot', 'ss'],
-    features: nuggetFeatures,
+    name: text('AM-350 風冷礦型冰製冰機', 'AM-350 Air-Cooled Nugget Ice Maker'),
+    desc: text('小型風冷礦型冰製冰機，適合飲品店、餐飲店與吧台使用。', 'Compact air-cooled nugget ice maker for beverage shops, restaurants, and bars.'),
+    tags: ['im', 'ac', 'ni', 'ss'],
+    features: generalIceMachineFeatures,
     applications: iceApplications,
     specs: [
+      spec('冰型', 'Ice type', '礦型冰', 'Nugget ice'),
       spec('每日產冰量', 'Daily ice production', '152 kg / 日', '152 kg/day'),
       spec('功率', 'Power', '660 W', '660 W'),
       spec('儲冰量', 'Bin capacity', '5 kg', '5 kg'),
@@ -189,12 +190,13 @@ export const iceMachineProducts: Array<Product & { seriesId?: string }> = [
   product({
     id: 'am-450',
     model: text('AM-450', 'AM-450'),
-    name: text('AM-450 風冷雪花冰製冰機', 'AM-450 Air-Cooled Nugget Ice Maker'),
-    desc: text('中型風冷雪花冰製冰機，提供更高的每日產冰量與儲冰容量。', 'Medium-capacity air-cooled nugget ice maker with higher daily output and storage.'),
-    tags: ['ac', 'ni', 'ms'],
-    features: nuggetFeatures,
+    name: text('AM-450 風冷礦型冰製冰機', 'AM-450 Air-Cooled Nugget Ice Maker'),
+    desc: text('中型風冷礦型冰製冰機，提供更高的每日產冰量與儲冰容量。', 'Medium-capacity air-cooled nugget ice maker with higher daily output and storage.'),
+    tags: ['im', 'ac', 'ni', 'ms'],
+    features: generalIceMachineFeatures,
     applications: iceApplications,
     specs: [
+      spec('冰型', 'Ice type', '礦型冰', 'Nugget ice'),
       spec('每日產冰量', 'Daily ice production', '195 kg / 日', '195 kg/day'),
       spec('功率', 'Power', '830 W', '830 W'),
       spec('儲冰量', 'Bin capacity', '10 kg', '10 kg'),
@@ -246,7 +248,7 @@ export const iceMachineProducts: Array<Product & { seriesId?: string }> = [
     model: text('AM-700', 'AM-700'),
     name: text('AM-700 風冷方冰製冰機', 'AM-700 Air-Cooled Cube Ice Maker'),
     desc: text('高產能立式風冷方冰製冰機，適合大型餐飲與商用場所。', 'High-output floor-standing air-cooled cube ice maker for large food-service and commercial locations.'),
-    tags: ['ac', 'ci'],
+    tags: ['im', 'ac', 'ci'],
     features: cubeFeatures,
     applications: iceApplications,
     specs: [
@@ -282,7 +284,7 @@ export const iceMachineProducts: Array<Product & { seriesId?: string }> = [
     name: text('AC-120X 風冷方冰製冰機', 'AC-120X Air-Cooled Cube Ice Maker'),
     desc: text('緊湊型風冷方冰製冰機，適合小型餐飲與飲品空間。', 'Compact air-cooled cube ice maker for small food-service and beverage spaces.'),
     image: '/img/products/120X.avif',
-    tags: ['ac', 'ci', 'ot', 'ss'],
+    tags: ['im', 'ac', 'ci', 'ss'],
     features: cubeFeatures,
     applications: iceApplications,
     specs: [
@@ -301,7 +303,7 @@ export const iceMachineProducts: Array<Product & { seriesId?: string }> = [
     name: text('AC-215X 風冷方冰製冰機', 'AC-215X Air-Cooled Cube Ice Maker'),
     desc: text('風冷方冰製冰機，提供方冰與半方冰產能選擇。', 'Air-cooled cube ice maker with cube and half-cube production options.'),
     image: '/img/products/215X.avif',
-    tags: ['ac', 'ci', 'ms'],
+    tags: ['im', 'ac', 'ci', 'ms'],
     features: cubeFeatures,
     applications: iceApplications,
     specs: [
@@ -319,7 +321,7 @@ export const iceMachineProducts: Array<Product & { seriesId?: string }> = [
     model: text('AC-300', 'AC-300'),
     name: text('AC-300 風冷方冰製冰機', 'AC-300 Air-Cooled Cube Ice Maker'),
     desc: text('商用風冷方冰製冰機，支援 S、M、L 多種冰型規格。', 'Commercial air-cooled cube ice maker supporting S, M, and L ice sizes.'),
-    tags: ['ac', 'ci', 'ms'],
+    tags: ['im', 'ac', 'ci', 'ms'],
     features: cubeFeatures,
     applications: iceApplications,
     specs: [
@@ -338,7 +340,7 @@ export const iceMachineProducts: Array<Product & { seriesId?: string }> = [
     desc: text('AC-500 系列風冷版本，提供商用方冰製作與大容量儲冰。', 'Air-cooled AC-500 series model with commercial cube ice production and large ice storage.'),
     image: '/img/products/1050.avif',
     seriesId: 'ac-500-series',
-    tags: ['ac', 'ci'],
+    tags: ['im', 'ac', 'ci'],
     features: cubeFeatures,
     applications: iceApplications,
     specs: [
@@ -357,7 +359,7 @@ export const iceMachineProducts: Array<Product & { seriesId?: string }> = [
     name: text('AC-500W 水冷方冰製冰機', 'AC-500W Water-Cooled Cube Ice Maker'),
     desc: text('AC-500 系列水冷版本，適合需要水冷散熱配置的商用環境。', 'Water-cooled AC-500 series model for commercial environments requiring water-cooled heat dissipation.'),
     seriesId: 'ac-500-series',
-    tags: ['wc', 'ci'],
+    tags: ['im', 'wc', 'ci'],
     features: cubeFeatures,
     applications: iceApplications,
     specs: [
@@ -376,7 +378,7 @@ export const iceMachineProducts: Array<Product & { seriesId?: string }> = [
     name: text('AC-700A 風冷方冰製冰機', 'AC-700A Air-Cooled Cube Ice Maker'),
     desc: text('AC-700 系列風冷版本，適合大型餐飲與穩定供冰需求。', 'Air-cooled AC-700 series model for large food-service operations and steady ice demand.'),
     seriesId: 'ac-700-series',
-    tags: ['ac', 'ci'],
+    tags: ['im', 'ac', 'ci'],
     features: cubeFeatures,
     applications: iceApplications,
     specs: [
@@ -395,7 +397,7 @@ export const iceMachineProducts: Array<Product & { seriesId?: string }> = [
     name: text('AC-700W 水冷方冰製冰機', 'AC-700W Water-Cooled Cube Ice Maker'),
     desc: text('AC-700 系列水冷版本，適合需要水冷散熱配置的大型商用環境。', 'Water-cooled AC-700 series model for large commercial environments requiring water-cooled heat dissipation.'),
     seriesId: 'ac-700-series',
-    tags: ['wc', 'ci'],
+    tags: ['im', 'wc', 'ci'],
     features: cubeFeatures,
     applications: iceApplications,
     specs: [
@@ -415,7 +417,7 @@ export const iceMachineProducts: Array<Product & { seriesId?: string }> = [
     desc: text('AC-1050 系列風冷版本，適合高產能商用製冰需求。', 'Air-cooled AC-1050 series model for high-output commercial ice production.'),
     image: '/img/products/1050.avif',
     seriesId: 'ac-1050-series',
-    tags: ['ac', 'ci'],
+    tags: ['im', 'ac', 'ci'],
     features: cubeFeatures,
     applications: iceApplications,
     specs: [
@@ -434,7 +436,7 @@ export const iceMachineProducts: Array<Product & { seriesId?: string }> = [
     name: text('AC-1050W 水冷方冰製冰機', 'AC-1050W Water-Cooled Cube Ice Maker'),
     desc: text('AC-1050 系列水冷版本，適合高產能且需要水冷配置的商用環境。', 'Water-cooled AC-1050 series model for high-output commercial environments requiring water-cooled heat dissipation.'),
     seriesId: 'ac-1050-series',
-    tags: ['wc', 'ci'],
+    tags: ['im', 'wc', 'ci'],
     features: cubeFeatures,
     applications: iceApplications,
     specs: [
@@ -453,7 +455,7 @@ export const iceMachineProducts: Array<Product & { seriesId?: string }> = [
     name: text('AC-1500A 風冷方冰製冰機', 'AC-1500A Air-Cooled Cube Ice Maker'),
     desc: text('AC-1500 系列風冷版本，適合大型餐飲與大量用冰場所。', 'Air-cooled AC-1500 series model for large food-service operations and high-volume ice demand.'),
     seriesId: 'ac-1500-series',
-    tags: ['ac', 'ci'],
+    tags: ['im', 'ac', 'ci'],
     features: cubeFeatures,
     applications: iceApplications,
     specs: [
@@ -472,7 +474,7 @@ export const iceMachineProducts: Array<Product & { seriesId?: string }> = [
     name: text('AC-1500W 水冷方冰製冰機', 'AC-1500W Water-Cooled Cube Ice Maker'),
     desc: text('AC-1500 系列水冷版本，適合大型餐飲與大量用冰場所。', 'Water-cooled AC-1500 series model for large food-service operations and high-volume ice demand.'),
     seriesId: 'ac-1500-series',
-    tags: ['wc', 'ci'],
+    tags: ['im', 'wc', 'ci'],
     features: cubeFeatures,
     applications: iceApplications,
     specs: [

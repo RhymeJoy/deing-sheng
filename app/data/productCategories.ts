@@ -99,7 +99,7 @@ export const productTags: Record<string, ProductTag> = {
   // nuggetIce
   ni: {
     label: {
-      'zh-TW': '礦形冰',
+      'zh-TW': '礦型冰',
       en: 'Nugget Ice',
     },
   },
@@ -361,7 +361,7 @@ export const productGroups: ProductGroup[] = [
       en: 'Commercial Ice Machines',
     },
     desc: {
-      'zh-TW': '商用方塊冰、半方冰、礦形冰製冰設備',
+      'zh-TW': '商用方塊冰、半方冰、礦型冰製冰設備',
       en: 'Commercial cube ice, half cube ice, and nugget ice machines',
     },
   },
